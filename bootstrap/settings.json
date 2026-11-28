@@ -1,0 +1,7 @@
+{
+  "continue.telemetryEnabled": false,
+  "continue.enableQuickActions": true,
+  "explorer.confirmDelete": false,
+  "git.autofetch": true,
+  "diffEditor.codeLens": true
+}

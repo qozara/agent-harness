@@ -1,0 +1,76 @@
+{
+  "plugins": {
+    "chrome-devtools-plugin": {
+      "enabled": true,
+      "installedFrom": {
+        "id": "antigravity-plugins-official/plugin/chrome-devtools-plugin",
+        "marketplace": "antigravity-plugins-official"
+      }
+    },
+    "modern-web-guidance-plugin": {
+      "enabled": true,
+      "installedFrom": {
+        "id": "antigravity-plugins-official/plugin/modern-web-guidance-plugin",
+        "marketplace": "antigravity-plugins-official"
+      }
+    },
+    "vercel-plugin": {
+      "enabled": true,
+      "installedFrom": {
+        "id": "antigravity-plugins-partners/plugin/vercel-plugin",
+        "marketplace": "antigravity-plugins-partners"
+      }
+    }
+  },
+  "userSettings": {
+    "agentSoundVolume": 100,
+    "enableSoundsForSpecialEvents": true,
+    "remoteControlEnabled": true,
+    "themeMode": "THEME_MODE_INHERIT",
+    "useAiCredits": true,
+    "globalPermissionGrants": {
+      "allow": [
+        "read_url(github.com)",
+        "command(npm test)",
+        "command(npm run)",
+        "command(npm install)",
+        "command(npm uninstall)",
+        "command(npm update)",
+        "command(npm audit)",
+        "command(npm list)",
+        "command(npm info)",
+        "command(npm view)",
+        "command(npx)",
+        "command(git status)",
+        "command(git diff)",
+        "command(git branch)",
+        "command(git checkout)",
+        "command(git add)",
+        "command(git commit)",
+        "command(git fetch)",
+        "command(git pull)",
+        "command(git log)",
+        "command(git show)",
+        "command(git ls-remote)",
+        "command(gh)",
+        "command(vercel)",
+        "command(~/.gemini/config/skills/predeploy-gate/scripts/verify-gates.sh)",
+        "command(ls)",
+        "command(find)",
+        "command(grep)",
+        "command(cat)",
+        "command(head)",
+        "command(tail)",
+        "command(which)",
+        "command(mkdir)",
+        "command(touch)",
+        "mcp(vercel-plugin_vercel/list_deployments)",
+        "mcp(vercel-plugin_vercel/list_teams)",
+        "mcp(vercel-plugin_vercel/list_projects)",
+        "mcp(vercel-plugin_vercel/list_project_domains)",
+        "mcp(vercel-plugin_vercel/get_alias)",
+        "mcp(vercel-plugin_vercel/list_deployment_aliases)"
+      ]
+    }
+  }
+}
