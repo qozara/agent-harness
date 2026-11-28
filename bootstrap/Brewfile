@@ -1,0 +1,10 @@
+# Core CLIs for Qozara & Antigravity workflows
+brew "gh"      # GitHub CLI (used by github-cli skill, PRs, Issues, Actions)
+brew "yarn"    # Optional JS package manager
+brew "uv"      # Fast Python package & project manager
+
+# Optional media / utility tools (uncomment if needed for non-Qozara projects)
+# brew "ffmpeg"
+# brew "handbrake"
+# brew "tesseract"
+# brew "whisper-cpp"

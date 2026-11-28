@@ -1,0 +1,7 @@
+# Core Qozara / Web Development Extensions
+ms-playwright.playwright
+ritwickdey.liveserver
+
+# Optional Java / C++ Extensions (uncomment if needed)
+# vscjava.vscode-java-pack
+# llvm-vs-code-extensions.vscode-clangd

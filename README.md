@@ -29,6 +29,9 @@ To remove global symlinks:
 ./setup-symlinks.sh --clean-global
 ```
 
+### 3. Full New-Machine Setup (CLIs, Plugins, IDE Settings & Secrets)
+For a complete fresh-machine checklist (Homebrew `Brewfile`, `nvm`/Node 22, Antigravity marketplace plugins, IDE extensions, clean permission grants, `qozara.code-workspace`, and auth/secrets), see [`bootstrap/NEW_MACHINE.md`](bootstrap/NEW_MACHINE.md).
+
 ---
 
 ## 💬 Zero-Boilerplate Trigger Prompts
@@ -111,15 +114,23 @@ antigravity-agents/
 │   │   ├── predeploy-gate/              # /predeploy-gate — Deterministic Gate Runner + Script
 │   │   │   ├── SKILL.md
 │   │   │   └── scripts/verify-gates.sh  # Auto-detects typecheck, lint, test, npm audit, build
+│   │   ├── api-design-principles/SKILL.md
+│   │   ├── api-testing-observability-api-mock/SKILL.md
+│   │   ├── architecture-patterns/SKILL.md
 │   │   ├── c4-architecture-c4-architecture/SKILL.md
+│   │   ├── code-documentation-doc-generate/SKILL.md
 │   │   ├── codebase-cleanup-tech-debt/SKILL.md
 │   │   ├── e2e-testing-patterns/SKILL.md
 │   │   ├── frontend-mobile-development-component-scaffold/SKILL.md
+│   │   ├── github-cli/SKILL.md
+│   │   ├── javascript-testing-patterns/SKILL.md
+│   │   ├── openapi-spec-generation/SKILL.md
 │   │   ├── react-modernization/SKILL.md
 │   │   ├── security-auditor/SKILL.md
 │   │   ├── security-scanning-security-hardening/SKILL.md
 │   │   ├── tdd-workflows-tdd-cycle/SKILL.md
 │   │   ├── typescript-pro/SKILL.md
+│   │   ├── uv-package-manager/SKILL.md
 │   │   └── vercel-react-best-practices/SKILL.md
 │   ├── workflows/                       # Backward-Compatible Workflow Wrappers
 │   │   ├── feature-lifecycle.md
@@ -131,6 +142,13 @@ antigravity-agents/
 │   │   ├── pre-tool-guard.sh            # Antigravity PreToolUse hook blocking main pushes & running gates
 │   │   └── git-pre-push.sh              # Git .git/hooks/pre-push deterministic gate wrapper
 │   └── hooks.json                       # Antigravity Lifecycle Hooks configuration
+├── bootstrap/                           # Full New-Machine Reproducibility Bundle
+│   ├── NEW_MACHINE.md                   # End-to-end fresh-machine setup & auth checklist
+│   ├── Brewfile                         # Core Homebrew CLIs (gh, yarn, uv) + optional tools
+│   ├── extensions.txt                   # Curated IDE extensions (Playwright, Live Server)
+│   ├── settings.json                    # Clean portable Antigravity User settings
+│   ├── antigravity-config.template.json # Plugins & path-free starter permission grants
+│   └── qozara.code-workspace            # Portable multi-root workspace for Qozara repos
 ├── setup-symlinks.sh                    # Portable global symlink & git-hook installer
 ├── .gitignore                           # Git ignore rules for OS, temporary, and sensitive files
 └── README.md

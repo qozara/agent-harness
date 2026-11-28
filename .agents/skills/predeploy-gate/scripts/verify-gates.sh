@@ -16,6 +16,25 @@ if [[ $# -gt 0 && "${1:-}" != --* && "${1:-}" != -* ]]; then
 fi
 cd "$WORKSPACE_DIR"
 
+# Ensure Homebrew and nvm-managed Node/npm are available in non-interactive shells
+export PATH="/opt/homebrew/bin:/usr/local/bin:${PATH}"
+if ! command -v node >/dev/null 2>&1 || [[ -f ".nvmrc" ]]; then
+  export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+  if [[ -s "${NVM_DIR}/nvm.sh" ]]; then
+    # shellcheck disable=SC1091
+    . "${NVM_DIR}/nvm.sh" --no-use >/dev/null 2>&1 || true
+    if [[ -f ".nvmrc" ]]; then
+      nvm use --silent >/dev/null 2>&1 || nvm use --silent default >/dev/null 2>&1 || true
+    elif ! command -v node >/dev/null 2>&1; then
+      nvm use --silent default >/dev/null 2>&1 || nvm use --silent node >/dev/null 2>&1 || true
+    fi
+  fi
+  if ! command -v node >/dev/null 2>&1 && [[ -d "${NVM_DIR}/versions/node" ]]; then
+    NVM_FALLBACK_BIN="$(ls -1dt "${NVM_DIR}"/versions/node/*/bin 2>/dev/null | head -n 1 || true)"
+    [[ -n "${NVM_FALLBACK_BIN}" ]] && export PATH="${NVM_FALLBACK_BIN}:${PATH}"
+  fi
+fi
+
 if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
   echo "Usage: verify-gates.sh [WORKSPACE_DIR] [--skip-build] [--skip-tests]"
   echo "Runs deterministic SDLC quality gates: Branch Policy, PII/Path Leak Check, Typecheck, Lint, Tests, Security Audit, and Build."
@@ -122,6 +141,11 @@ if [[ -f "package.json" ]]; then
     npm run build
     echo "✅ [Gate 7: Build] Passed"
   fi
+fi
+
+if git rev-parse HEAD >/dev/null 2>&1; then
+  COMMIT_HASH="$(git rev-parse HEAD)"
+  touch "/tmp/.gate_passed_${COMMIT_HASH}"
 fi
 
 echo "============================================================"

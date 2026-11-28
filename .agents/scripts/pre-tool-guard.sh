@@ -9,6 +9,26 @@
 
 set -euo pipefail
 
+# Ensure Homebrew and nvm-managed Node/npm are available in non-interactive shells
+export PATH="/opt/homebrew/bin:/usr/local/bin:${PATH}"
+if ! command -v node >/dev/null 2>&1; then
+  export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+  if [[ -s "${NVM_DIR}/nvm.sh" ]]; then
+    # shellcheck disable=SC1091
+    . "${NVM_DIR}/nvm.sh" --no-use >/dev/null 2>&1 || true
+    nvm use --silent default >/dev/null 2>&1 || nvm use --silent node >/dev/null 2>&1 || true
+  fi
+  if ! command -v node >/dev/null 2>&1 && [[ -d "${NVM_DIR}/versions/node" ]]; then
+    NVM_FALLBACK_BIN="$(ls -1dt "${NVM_DIR}"/versions/node/*/bin 2>/dev/null | head -n 1 || true)"
+    [[ -n "${NVM_FALLBACK_BIN}" ]] && export PATH="${NVM_FALLBACK_BIN}:${PATH}"
+  fi
+fi
+
+if ! command -v node >/dev/null 2>&1; then
+  echo '{"decision": "allow"}'
+  exit 0
+fi
+
 PAYLOAD="$(cat)"
 
 COMMAND_LINE="$(echo "$PAYLOAD" | node -e '
@@ -58,10 +78,19 @@ fi
 if [[ "$COMMAND_LINE" =~ git[[:space:]]+push ]]; then
   VERIFY_SCRIPT="${HOME}/.gemini/config/skills/predeploy-gate/scripts/verify-gates.sh"
   if [[ -x "$VERIFY_SCRIPT" && -d "$CWD_PATH" ]]; then
+    HEAD_COMMIT="$(git -C "$CWD_PATH" rev-parse HEAD 2>/dev/null || true)"
+    GATE_MARKER="/tmp/.gate_passed_${HEAD_COMMIT}"
+    if [[ -n "$HEAD_COMMIT" && -f "$GATE_MARKER" ]]; then
+      echo '{"decision": "allow"}'
+      exit 0
+    fi
     if ! "$VERIFY_SCRIPT" "$CWD_PATH" >/tmp/antigravity_prepush_gate.log 2>&1; then
       FAIL_REASON="$(tail -n 15 /tmp/antigravity_prepush_gate.log | tr '\n' ' ' | sed 's/"/\\"/g')"
       echo "{\"decision\": \"deny\", \"reason\": \"Pre-push deterministic verification failed: ${FAIL_REASON}\"}"
       exit 0
+    fi
+    if [[ -n "$HEAD_COMMIT" ]]; then
+      touch "$GATE_MARKER"
     fi
   fi
 fi

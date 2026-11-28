@@ -1,0 +1,37 @@
+{
+  "folders": [
+    {
+      "path": "antigravity-agents"
+    },
+    {
+      "path": "quozen"
+    },
+    {
+      "path": "quozen-website"
+    },
+    {
+      "path": "quomida"
+    },
+    {
+      "path": "quomida-website"
+    },
+    {
+      "path": "qozara.github.io"
+    },
+    {
+      "path": "ai-proxy"
+    },
+    {
+      "path": "cloud-sync"
+    },
+    {
+      "path": "gdocs-schema"
+    },
+    {
+      "path": "google-auth"
+    },
+    {
+      "path": "pwa-kit"
+    }
+  ]
+}
