@@ -132,8 +132,11 @@ These are intentionally never committed to Git and must be restored per machine:
 cd ~/VSCodeProjects/qozara/agent-harness
 ./setup-symlinks.sh --doctor
 ./tests/test-harness.sh
+./core/scripts/repo-standardize.sh --audit-all ~/VSCodeProjects/qozara --check-github
 ./core/scripts/verify-gates.sh --help
 ```
+
+*(Whenever creating a brand-new repository later, run `./core/scripts/repo-standardize.sh --init <path> --type <node-app|node-lib|static-site>` or invoke `/repo-standards`.)*
 
 Open `qozara.code-workspace` in Antigravity and send a test prompt—confirm line 1 of the response displays:
 ```markdown

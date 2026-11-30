@@ -3,7 +3,7 @@
 A **vendor- and model-agnostic** engineering harness (**Portable Core + Thin Tool Adapters**) that powers daily **Google Antigravity** workflows while supporting **OpenCode** (Anthropic / OpenAI / Gemini + local **Ollama** / **LM Studio**), **Claude Code**, and generic `AGENTS.md` / Agent Skills runners with zero lock-in.
 
 It combines:
-- **Portable Core (`core/`):** Vendor-neutral SDLC rules, 12 lean global skills, deterministic pre-commit & pre-deploy gate scripts, canonical MCP server configs, and standard `AGENTS.md` templates.
+- **Portable Core (`core/`):** Vendor-neutral SDLC rules, 13 lean global skills (including `/repo-standards`), deterministic pre-commit & pre-deploy gate scripts (with automatic docs-only fast path), repository bootstrap/audit script (`repo-standardize.sh`), canonical MCP server configs, and standard `AGENTS.md` + SHA-pinned GitHub Actions CI templates.
 - **Deterministic Security & SAST:** **Gitleaks** secret scanning + **Semgrep** static analysis (both in Git hooks/`verify-gates.sh` and live via Semgrep MCP).
 - **Living Brownfield Specs (OpenSpec):** Spec-driven workflow (`/openspec-propose` -> `/openspec-apply-change` -> `/openspec-verify-change` -> `/openspec-archive-change`) for Tier A multi-package/schema features.
 - **Worktree Isolation, TDD & Independent Review (Superpowers):** `obra/superpowers` integration (`using-git-worktrees`, `test-driven-development`, `requesting-code-review`) paired with proportional ceremony (Tier B skips interactive brainstorming for single-prompt velocity).
@@ -44,7 +44,20 @@ chmod +x setup-symlinks.sh
 ./setup-symlinks.sh --clean-global
 ```
 
-### 3. Full New-Machine Setup (CLIs, Superpowers, OpenCode & Secrets)
+### 3. Bootstrap New Repositories & Audit Existing Ones (`repo-standardize.sh` / `/repo-standards`)
+Guarantee consistent `AGENTS.md`, `.gitignore`, deterministic Git hooks, and SHA-pinned GitHub Actions CI across all new and existing repositories:
+```bash
+# Bootstrap a brand-new repository (node-app | node-lib | static-site | harness)
+./core/scripts/repo-standardize.sh --init ~/VSCodeProjects/qozara/my-new-repo --type node-lib
+
+# Use --with-required-checks if main enforces required status checks (uses dorny/paths-filter instead of top-level paths-ignore)
+./core/scripts/repo-standardize.sh --init ~/VSCodeProjects/qozara/my-app --type node-app --with-required-checks --apply-gh-protection
+
+# Audit all sibling repositories locally + live GitHub ruleset compatibility
+./core/scripts/repo-standardize.sh --audit-all ~/VSCodeProjects/qozara --check-github
+```
+
+### 4. Full New-Machine Setup (CLIs, Superpowers, OpenCode & Secrets)
 See [`bootstrap/NEW_MACHINE.md`](bootstrap/NEW_MACHINE.md) for the complete fresh-machine checklist (`Brewfile` with `gitleaks`, `semgrep`, `openspec`, `lefthook`, `uv`, `gh`; `nvm`/Node 22; Superpowers; OpenCode + Ollama; IDE settings; and auth/secrets).
 
 ---
@@ -100,6 +113,7 @@ agent-harness/
 │   └── qozara.code-workspace
 ├── tests/
 │   └── test-harness.sh                      # Isolated TDD suite (temp git repos + temp $HOME)
+├── .github/workflows/ci.yml                 # Harness CI (test-harness.sh + PR-scoped Gitleaks CLI)
 ├── AGENTS.md
 ├── setup-symlinks.sh
 └── README.md
@@ -148,5 +162,5 @@ Every assistant response starts on line 1 with:
 ## Privacy & Public Distribution Invariants
 - **Zero Workstation Path Leakage:** Enforced by `git-pre-commit.sh` and Gate 2 in `verify-gates.sh`.
 - **Zero Credentials / `.env*` Staging:** Enforced by `pre-tool-guard.sh`, `git-pre-commit.sh`, and Gate 2b (`gitleaks`).
-- **Deterministic SAST:** Enforced by Gate 5b (`semgrep`) and live Semgrep MCP triage.
-- **Self-Test Suite:** Run `./tests/test-harness.sh` anytime to validate all guards and symlink targets in isolated temporary directories.
+- **Deterministic SAST & Docs-Only Fast Path:** Enforced by Gate 5b (`semgrep`) and live Semgrep MCP triage; `verify-gates.sh` automatically skips heavy code/test/build gates on docs-only (`*.md` / `LICENSE`) branches while still enforcing branch policy, path leaks, and Gitleaks (pass `--force-all` to override).
+- **Self-Test Suite:** Run `./tests/test-harness.sh` anytime to validate all guards, `repo-standardize.sh`, and symlink targets in isolated temporary directories.
