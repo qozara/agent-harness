@@ -1,6 +1,6 @@
 # New Machine Bootstrap Guide (macOS / Linux)
 
-End-to-end checklist to replicate your Google Antigravity + Qozara development environment on a fresh computer.
+End-to-end checklist to replicate your **`qozara/agent-harness`** + **Qozara** development environment on a fresh computer (Antigravity, OpenCode + Ollama, Claude Code, Gitleaks, Semgrep, OpenSpec, and Superpowers).
 
 ---
 
@@ -20,13 +20,14 @@ End-to-end checklist to replicate your Google Antigravity + Qozara development e
 
 ---
 
-## 2. CLI Runtimes & Packages
+## 2. CLI Runtimes & Security / Spec Tooling
 
-1. **Install Homebrew packages** (from `antigravity-agents/`):
+1. **Install Homebrew packages** (from `agent-harness/`):
    ```bash
    brew bundle --file=bootstrap/Brewfile
    ```
-2. **Install `nvm` and Node 22** (required by Qozara apps and Antigravity hook scripts):
+   This installs `gh`, `yarn`, `uv`, `gitleaks` (secret scanning), `semgrep` (SAST), `openspec` (spec-driven Tier A workflow), and `lefthook`.
+2. **Install `nvm` and Node 22** (required by Qozara apps and hook scripts):
    ```bash
    curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.1/install.sh | bash
    # Restart your shell, then:
@@ -38,51 +39,77 @@ End-to-end checklist to replicate your Google Antigravity + Qozara development e
    npm install -g vercel
    npx playwright install chromium
    ```
+4. **Optional — Terminal & Local-LLM Stack (OpenCode + Ollama):**
+   Uncomment `brew "opencode"` and `brew "ollama"` in `bootstrap/Brewfile` (or install directly):
+   ```bash
+   brew install opencode ollama
+   ollama pull qwen2.5-coder:7b
+   ```
 
 ---
 
 ## 3. Clone Repositories & Workspace Layout
 
-Clone `antigravity-agents` and your Qozara repos into the same parent folder (e.g., `~/VSCodeProjects/qozara/`):
+Clone `agent-harness` and your Qozara repos into the same parent folder (e.g., `~/VSCodeProjects/qozara/`):
 
 ```bash
 mkdir -p ~/VSCodeProjects/qozara && cd ~/VSCodeProjects/qozara
 gh auth login
 
-for repo in antigravity-agents quozen quozen-website quomida quomida-website qozara.github.io ai-proxy cloud-sync gdocs-schema google-auth pwa-kit; do
+for repo in agent-harness quozen quozen-website quomida quomida-website qozara.github.io ai-proxy cloud-sync google-auth pwa-kit; do
   gh repo clone "qozara/${repo}"
 done
 
-cp antigravity-agents/bootstrap/qozara.code-workspace .
+cp agent-harness/bootstrap/qozara.code-workspace .
 ```
 
 ---
 
-## 4. Bootstrap Antigravity Configs, Plugins & IDE Settings
+## 4. Bootstrap Agent Harness, Superpowers, OpenSpec & Plugins
 
-1. **Link rules, subagents, skills, lifecycle hooks, and Git `pre-push` hooks across all sibling repos:**
+1. **Link rules, subagents, skills, hooks, Semgrep MCP, and Git `pre-commit`/`pre-push` hooks:**
    ```bash
-   cd ~/VSCodeProjects/qozara/antigravity-agents
+   cd ~/VSCodeProjects/qozara/agent-harness
    chmod +x setup-symlinks.sh
-   ./setup-symlinks.sh
+   ./setup-symlinks.sh --targets antigravity
    ```
-   *(Re-run `./setup-symlinks.sh --install-git-hooks` whenever you clone a new repo later.)*
+   To also configure OpenCode, Claude Code, and generic `~/.agents`:
+   ```bash
+   ./setup-symlinks.sh --targets all
+   ```
+   *(Re-run `./setup-symlinks.sh --git-hooks-only` whenever you clone a new repo later.)*
 
-2. **Install Antigravity Marketplace Plugins:**
+2. **Install `obra/superpowers`:**
+   - **Antigravity:**
+     ```bash
+     agy plugin install https://github.com/obra/superpowers
+     ```
+   - **OpenCode / Universal:**
+     ```bash
+     npx skills add obra/superpowers
+     ```
+   Or automate both via `./setup-symlinks.sh --targets all --install-superpowers`.
+
+3. **Initialize OpenSpec in Tier A repositories (per repo, once):**
+   ```bash
+   cd ~/VSCodeProjects/qozara/quomida && openspec init
+   ```
+
+4. **Install Antigravity Marketplace Plugins:**
    Open Antigravity's Plugin Marketplace and install/enable:
    - `chrome-devtools-plugin` (`antigravity-plugins-official`)
    - `modern-web-guidance-plugin` (`antigravity-plugins-official`)
    - `vercel-plugin` (`antigravity-plugins-partners`)
 
-3. **Apply IDE `settings.json` & Extensions (optional):**
+5. **Apply IDE `settings.json` & Extensions (optional):**
    ```bash
    cp bootstrap/settings.json "$HOME/Library/Application Support/Antigravity/User/settings.json"
    grep -vE '^\s*(#|$)' bootstrap/extensions.txt | xargs -n 1 antigravity --install-extension
    ```
-   *(If `antigravity` CLI is not on `PATH`, install the listed extensions from the Extensions sidebar.)*
 
-4. **Starter Permission Grants (optional):**
-   Review `bootstrap/antigravity-config.template.json` for a clean, path-free baseline of `userSettings` and `globalPermissionGrants` to merge into `~/.gemini/config/config.json` (avoids re-approving `npm`, `git`, `gh`, `vercel`, and `verify-gates.sh` one by one).
+6. **Starter Config & Permissions (optional):**
+   - **Antigravity:** Merge `adapters/antigravity/antigravity-config.template.json` into `~/.gemini/config/config.json` (and note `core/mcp/mcp-servers.json` configures `uvx semgrep mcp`).
+   - **OpenCode:** `./setup-symlinks.sh --targets opencode` links `adapters/opencode/opencode.template.json` to `~/.config/opencode/opencode.json` (unless you already have a custom `opencode.json`).
 
 ---
 
@@ -95,7 +122,6 @@ These are intentionally never committed to Git and must be restored per machine:
 - [ ] **npm Registry (for publishing `@qozara/*` packages):** `npm login`
 - [ ] **Local `.env` files** (restore from your password manager):
   - `ai-proxy/.env` (see `ai-proxy/.env.example`)
-  - `gdocs-schema/.env` (see `gdocs-schema/.env.sample`)
   - `quozen/.env` and `quozen/.env.test` (see `quozen/.env.example`)
 
 ---
@@ -103,8 +129,10 @@ These are intentionally never committed to Git and must be restored per machine:
 ## 6. Verify Setup
 
 ```bash
-node -v && npm -v && gh auth status
-~/.gemini/config/skills/predeploy-gate/scripts/verify-gates.sh --help
+cd ~/VSCodeProjects/qozara/agent-harness
+./setup-symlinks.sh --doctor
+./tests/test-harness.sh
+./core/scripts/verify-gates.sh --help
 ```
 
 Open `qozara.code-workspace` in Antigravity and send a test prompt—confirm line 1 of the response displays:

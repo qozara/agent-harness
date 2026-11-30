@@ -1,0 +1,53 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "anthropic/claude-sonnet-4-5",
+  "small_model": "ollama/qwen2.5-coder:7b",
+  "provider": {
+    "ollama": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Ollama (Local)",
+      "options": {
+        "baseURL": "http://127.0.0.1:11434/v1"
+      },
+      "models": {
+        "qwen2.5-coder:7b": {
+          "name": "Qwen 2.5 Coder 7B (Local)"
+        },
+        "qwen2.5-coder:32b": {
+          "name": "Qwen 2.5 Coder 32B (Local)"
+        },
+        "llama3.3:70b": {
+          "name": "Llama 3.3 70B (Local)"
+        }
+      }
+    },
+    "lmstudio": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "LM Studio (Local)",
+      "options": {
+        "baseURL": "http://127.0.0.1:1234/v1"
+      }
+    }
+  },
+  "instructions": [
+    "AGENTS.md",
+    "~/.config/opencode/rules/sdlc-lifecycle-gates.md"
+  ],
+  "plugins": [
+    "superpowers@git+https://github.com/obra/superpowers.git"
+  ],
+  "mcp": {
+    "semgrep": {
+      "type": "local",
+      "enabled": true,
+      "command": ["uvx", "semgrep", "mcp"]
+    }
+  },
+  "permission": {
+    "skill": {
+      "*": "allow"
+    },
+    "edit": "allow",
+    "bash": "ask"
+  }
+}
