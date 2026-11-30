@@ -1,7 +1,7 @@
 {
   "folders": [
     {
-      "path": "antigravity-agents"
+      "path": "agent-harness"
     },
     {
       "path": "quozen"
@@ -23,9 +23,6 @@
     },
     {
       "path": "cloud-sync"
-    },
-    {
-      "path": "gdocs-schema"
     },
     {
       "path": "google-auth"

@@ -1,7 +1,15 @@
-# Core CLIs for Qozara & Antigravity workflows
-brew "gh"      # GitHub CLI (used by github-cli skill, PRs, Issues, Actions)
-brew "yarn"    # Optional JS package manager
-brew "uv"      # Fast Python package & project manager
+# Core CLIs for Qozara & Agent Harness workflows
+brew "gh"        # GitHub CLI (used by github-cli skill, PRs, Issues, Actions)
+brew "yarn"      # Optional JS package manager
+brew "uv"        # Fast Python package & project manager (also runs uvx semgrep mcp)
+brew "gitleaks"  # Deterministic secret scanning in git pre-commit and verify-gates.sh
+brew "semgrep"   # Deterministic static analysis (SAST) in verify-gates.sh and MCP
+brew "openspec"  # Spec-driven workflow CLI for Tier A brownfield features
+brew "lefthook"  # Optional fast parallel Git hook manager
+
+# Optional terminal & local-LLM tools (uncomment for OpenCode / local model workflows)
+# brew "opencode"
+# brew "ollama"
 
 # Optional media / utility tools (uncomment if needed for non-Qozara projects)
 # brew "ffmpeg"
