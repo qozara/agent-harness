@@ -17,23 +17,22 @@ if [[ $# -gt 0 && "${1:-}" != --* && "${1:-}" != -* ]]; then
 fi
 cd "$WORKSPACE_DIR"
 
-# Ensure Homebrew and nvm-managed Node/npm are available in non-interactive shells
-export PATH="/opt/homebrew/bin:/usr/local/bin:${PATH}"
-if ! command -v node >/dev/null 2>&1 || [[ -f ".nvmrc" ]]; then
-  export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
-  if [[ -s "${NVM_DIR}/nvm.sh" ]]; then
-    # shellcheck disable=SC1091
-    . "${NVM_DIR}/nvm.sh" --no-use >/dev/null 2>&1 || true
-    if [[ -f ".nvmrc" ]]; then
-      nvm use --silent >/dev/null 2>&1 || nvm use --silent default >/dev/null 2>&1 || true
-    elif ! command -v node >/dev/null 2>&1; then
-      nvm use --silent default >/dev/null 2>&1 || nvm use --silent node >/dev/null 2>&1 || true
-    fi
+# Ensure Homebrew CLIs and nvm-managed Node/npm are available in non-interactive shells,
+# keeping nvm's pinned Node version (e.g. .nvmrc / default) ahead of Homebrew's system node.
+export PATH="${PATH}:/opt/homebrew/bin:/usr/local/bin"
+export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+if [[ -s "${NVM_DIR}/nvm.sh" ]]; then
+  # shellcheck disable=SC1091
+  . "${NVM_DIR}/nvm.sh" --no-use >/dev/null 2>&1 || true
+  if [[ -f ".nvmrc" ]]; then
+    nvm use --silent >/dev/null 2>&1 || nvm use --silent default >/dev/null 2>&1 || true
+  else
+    nvm use --silent default >/dev/null 2>&1 || nvm use --silent node >/dev/null 2>&1 || true
   fi
-  if ! command -v node >/dev/null 2>&1 && [[ -d "${NVM_DIR}/versions/node" ]]; then
-    NVM_FALLBACK_BIN="$(ls -1dt "${NVM_DIR}"/versions/node/*/bin 2>/dev/null | head -n 1 || true)"
-    [[ -n "${NVM_FALLBACK_BIN}" ]] && export PATH="${NVM_FALLBACK_BIN}:${PATH}"
-  fi
+fi
+if ! command -v node >/dev/null 2>&1 && [[ -d "${NVM_DIR}/versions/node" ]]; then
+  NVM_FALLBACK_BIN="$(ls -1dt "${NVM_DIR}"/versions/node/*/bin 2>/dev/null | head -n 1 || true)"
+  [[ -n "${NVM_FALLBACK_BIN}" ]] && export PATH="${NVM_FALLBACK_BIN}:${PATH}"
 fi
 
 if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
