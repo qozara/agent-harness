@@ -58,7 +58,7 @@ Every prompt is automatically classified into one of three execution tiers—whe
    - **Execution Turn (`Hydrogen`):** Create/switch to `feature/*`, `refactor/*`, or `fix/*` branch, execute TDD (`Red -> Green -> Refactor`) inline (or via parallel `@engineer`/`@tester` subagents in worktrees), run `verify-gates.sh`, run `@reviewer` (for Tier A), and sync docs/i18n.
 
 ## 4. Context & Token Optimization Rules
-- **Progressive Disclosure:** Core skills (`core/skills/`, 12 lean global skills) stay compact. Load specialized skills (`typescript-pro`, `vercel-react-best-practices`, `e2e-testing-patterns`, `openapi-spec-generation`) or `optional-skills/` only when the task touches those domains.
+- **Progressive Disclosure:** Core skills (`core/skills/`, 13 lean global skills including `repo-standards`) stay compact. Load specialized skills (`typescript-pro`, `vercel-react-best-practices`, `e2e-testing-patterns`, `openapi-spec-generation`) or `optional-skills/` only when the task touches those domains.
 - **Superpowers & OpenSpec Synergy:** For Tier B tasks, bypass Superpowers' interactive `brainstorming` skill and use fast inline planning. For Tier A tasks, pair OpenSpec (`/openspec-propose` -> `/openspec-apply-change` -> `/openspec-verify-change` -> `/openspec-archive-change`) with Superpowers `using-git-worktrees` and `requesting-code-review` / `@reviewer`.
 - **Live Security Triage:** Use the Semgrep MCP server (`core/mcp/mcp-servers.json`) to check SAST findings while coding before `verify-gates.sh` runs `gitleaks` and `semgrep`.
 - **Black-Box Script Execution:** Execute bundled helper scripts (`verify-gates.sh`) directly; inspect only exit codes and concise failure output rather than reading full script source code into context.
