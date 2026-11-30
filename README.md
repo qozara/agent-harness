@@ -56,11 +56,12 @@ agent-harness/
 ├── core/                                    # 100% Vendor- & Model-Agnostic Core
 │   ├── rules/
 │   │   └── sdlc-lifecycle-gates.md          # 4-phase SDLC, TDD, security gates, trace badge
-│   ├── skills/                              # 12 Lean Global Agent Skills (SKILL.md)
+│   ├── skills/                              # 13 Lean Global Agent Skills (SKILL.md)
 │   │   ├── feature-lifecycle/               # Tier B fast TDD vs. Tier A OpenSpec + worktrees + review
 │   │   ├── refactor-lifecycle/              # Baseline snapshot + behavior-preserving transforms
 │   │   ├── bugfix-lifecycle/                # Root-cause isolation + failing repro test first
 │   │   ├── predeploy-gate/                  # Gate skill + relative symlink to verify-gates.sh
+│   │   ├── repo-standards/                  # /repo-standards — Bootstrap & audit repos consistently
 │   │   ├── direct/                          # Minimal surgical execution (skips ceremony)
 │   │   ├── analyze/                         # Strict read-only investigation & proposal
 │   │   ├── github-cli/
@@ -70,14 +71,16 @@ agent-harness/
 │   │   ├── e2e-testing-patterns/
 │   │   └── openapi-spec-generation/
 │   ├── scripts/
-│   │   ├── verify-gates.sh                  # Branch, path/artifact leak, gitleaks, tsc, lint, npm audit, semgrep, tests, build
+│   │   ├── verify-gates.sh                  # Branch, path/artifact leak, gitleaks, docs-only fast path, tsc, lint, npm audit, semgrep, tests, build
+│   │   ├── repo-standardize.sh              # --init / --audit / --audit-all repo bootstrapper & CI/standards auditor
 │   │   ├── git-pre-commit.sh                # Blocks main commits, .env* secrets, .sqlite/.ndjson/.db, path leaks, gitleaks
 │   │   └── git-pre-push.sh                  # Portable pre-push wrapper calling verify-gates.sh
 │   ├── mcp/
 │   │   ├── mcp-servers.json                 # Canonical Semgrep MCP (uvx semgrep mcp)
 │   │   └── snyk.optional.json               # Optional Snyk MCP snippet
 │   └── templates/
-│       └── AGENTS.md                        # Standard Qozara root AGENTS.md template
+│       ├── AGENTS.md                        # Standard Qozara root AGENTS.md template
+│       └── workflows/                       # Canonical GitHub Actions CI templates (ci-node, ci-node-required-checks, ci-harness)
 ├── adapters/
 │   ├── antigravity/                         # Google Antigravity Adapter (~/.gemini/config/)
 │   │   ├── agent-orchestration.md           # Native Orchestrator (Carbon/Argon -> Hydrogen), /boost, /swarm

@@ -68,6 +68,7 @@ ensure_executable() {
     chmod +x "${CORE_DIR}/scripts/verify-gates.sh" 2>/dev/null || true
     chmod +x "${CORE_DIR}/scripts/git-pre-commit.sh" 2>/dev/null || true
     chmod +x "${CORE_DIR}/scripts/git-pre-push.sh" 2>/dev/null || true
+    chmod +x "${CORE_DIR}/scripts/repo-standardize.sh" 2>/dev/null || true
     chmod +x "${ANTIGRAVITY_DIR}/pre-tool-guard.sh" 2>/dev/null || true
     chmod +x "${SCRIPT_DIR}/tests/test-harness.sh" 2>/dev/null || true
 }
