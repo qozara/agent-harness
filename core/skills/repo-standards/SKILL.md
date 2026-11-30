@@ -20,7 +20,7 @@ Guarantees consistent engineering hygiene, security gates, and GitHub Actions CI
 3. **Deterministic Git Hooks:** Symlink `.git/hooks/pre-commit` and `.git/hooks/pre-push` to `agent-harness/core/scripts/` (auto-skipping repos managed by `husky` or `lefthook`). `verify-gates.sh` automatically runs a `< 1s` docs-only fast path (Branch Policy + Path-Leak Check + Gitleaks) when only `*.md`/`LICENSE` files change.
 4. **GitHub Actions CI Best Practices:**
    - Always declare least-privilege `permissions: contents: read`.
-   - Standardize on **Node 22** (`actions/checkout@v4`, `actions/setup-node@v4` with `cache: 'npm'`).
+   - Standardize on **Node 22** with `cache: 'npm'` and **pin all `uses:` GitHub Actions to immutable 40-character commit SHAs** (e.g., `actions/checkout@11d5960a... # v4`) to satisfy Semgrep supply-chain SAST rules.
    - Always run `npm run check`, `npm run lint` (if present), `npm audit --audit-level=high`, `npm test`, `npm run build`, open-source **Gitleaks CLI** (never the paid org-licensed `gitleaks-action`), and **Semgrep SAST** (`uvx semgrep scan --config auto --error`).
    - **Required Status Check Rule:**
      - If `main` has **no** required status checks -> use top-level `paths-ignore: ['**.md', 'LICENSE', 'LICENSE.*']`.
