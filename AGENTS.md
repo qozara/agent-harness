@@ -46,12 +46,13 @@ This document defines operational guidelines, architectural invariants, and veri
 | Component | File Path |
 | :--- | :--- |
 | Vendor-Agnostic SDLC Rules | `core/rules/sdlc-lifecycle-gates.md` |
-| Core Portable Skills (12) | `core/skills/` |
+| Core Portable Skills (13) | `core/skills/` |
 | Optional Domain Skills (9) | `optional-skills/` |
 | Deterministic Gate Runner | `core/scripts/verify-gates.sh` |
+| Repo Bootstrap & Standards Auditor | `core/scripts/repo-standardize.sh` |
 | Git Pre-Commit & Pre-Push Hooks | `core/scripts/git-pre-commit.sh`, `core/scripts/git-pre-push.sh` |
 | Canonical MCP Definitions | `core/mcp/mcp-servers.json` |
-| Standard Sibling `AGENTS.md` Template | `core/templates/AGENTS.md` |
+| Standard `AGENTS.md` & CI Templates | `core/templates/AGENTS.md`, `core/templates/workflows/` |
 | Antigravity Adapter (Rules, Hooks, Subagents) | `adapters/antigravity/` |
 | OpenCode Adapter (Multi-Provider + Ollama) | `adapters/opencode/opencode.template.json` |
 | Multi-Target Installer & Health Check | `setup-symlinks.sh` |

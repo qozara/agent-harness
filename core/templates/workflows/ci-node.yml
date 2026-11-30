@@ -1,0 +1,66 @@
+name: CI
+
+permissions:
+  contents: read
+
+on:
+  pull_request:
+    branches: [ main ]
+    paths-ignore:
+      - '**.md'
+      - 'LICENSE'
+      - 'LICENSE.*'
+  push:
+    branches: [ main ]
+    paths-ignore:
+      - '**.md'
+      - 'LICENSE'
+      - 'LICENSE.*'
+  workflow_dispatch:
+
+jobs:
+  verify:
+    name: Typecheck, Lint, Security, Build & Test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run Typecheck
+        run: npm run check --if-present
+
+      - name: Run Lint
+        run: npm run lint --if-present
+
+      - name: Dependency Security Audit
+        run: npm audit --audit-level=high
+
+      - name: Secret Scan (Gitleaks CLI)
+        run: |
+          GITLEAKS_VERSION="8.24.2"
+          curl -sSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | tar -xz -C /tmp gitleaks
+          /tmp/gitleaks detect --source . --redact --no-banner
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Static Security Scan (Semgrep)
+        run: uvx semgrep scan --config auto --error
+
+      - name: Run Tests
+        run: npm test --if-present
+
+      - name: Build Packages
+        run: npm run build --if-present

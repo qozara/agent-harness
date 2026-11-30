@@ -12,6 +12,7 @@ HARNESS_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PRE_COMMIT="${HARNESS_ROOT}/core/scripts/git-pre-commit.sh"
 PRE_PUSH="${HARNESS_ROOT}/core/scripts/git-pre-push.sh"
 VERIFY_GATES="${HARNESS_ROOT}/core/scripts/verify-gates.sh"
+REPO_STANDARDIZE="${HARNESS_ROOT}/core/scripts/repo-standardize.sh"
 PRE_TOOL_GUARD="${HARNESS_ROOT}/adapters/antigravity/pre-tool-guard.sh"
 SETUP_SYMLINKS="${HARNESS_ROOT}/setup-symlinks.sh"
 
@@ -103,7 +104,7 @@ echo "=== Running qozara/agent-harness Test Suite ==="
 echo "[Suite 1] Repository structure & skill pruning"
 core_skill_count="$(find "${HARNESS_ROOT}/core/skills" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')"
 opt_skill_count="$(find "${HARNESS_ROOT}/optional-skills" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')"
-assert_eq "12" "$core_skill_count" "core/skills contains exactly 12 skills"
+assert_eq "13" "$core_skill_count" "core/skills contains exactly 13 skills"
 assert_eq "9" "$opt_skill_count" "optional-skills contains exactly 9 skills"
 if [[ -f "${HARNESS_ROOT}/core/mcp/mcp-servers.json" ]] && [[ -f "${HARNESS_ROOT}/adapters/opencode/opencode.template.json" ]] && [[ -f "${HARNESS_ROOT}/core/templates/AGENTS.md" ]]; then
   pass "core MCP, OpenCode template, and AGENTS.md template exist"
@@ -330,6 +331,46 @@ if [[ ! -L "${TMP_HOME}/.gemini/config/rules/sdlc-lifecycle-gates.md" ]] && \
   pass "--clean-global removes all harness symlinks cleanly"
 else
   fail "--clean-global left stale symlinks behind"
+fi
+
+# ------------------------------------------------------------------------------
+# 6. core/scripts/repo-standardize.sh Tests
+# ------------------------------------------------------------------------------
+echo "[Suite 6] core/scripts/repo-standardize.sh"
+if [[ -x "$REPO_STANDARDIZE" ]]; then
+  repo_new_node="$(make_temp_repo "repo-new-node" "main")"
+  printf '{"name":"demo-lib","scripts":{"check":"tsc --noEmit","lint":"eslint .","test":"vitest run","build":"tsup"}}\n' > "${repo_new_node}/package.json"
+  assert_cmd_passes "repo-standardize --init scaffolds node-lib repo" "$REPO_STANDARDIZE" --init "$repo_new_node" --type node-lib
+  if [[ -f "${repo_new_node}/AGENTS.md" ]] && \
+     [[ -f "${repo_new_node}/.gitignore" ]] && \
+     [[ -f "${repo_new_node}/.github/workflows/ci.yml" ]] && \
+     [[ -L "${repo_new_node}/.git/hooks/pre-commit" ]] && \
+     [[ -L "${repo_new_node}/.git/hooks/pre-push" ]] && \
+     grep -q "paths-ignore:" "${repo_new_node}/.github/workflows/ci.yml" && \
+     grep -q "npm audit --audit-level=high" "${repo_new_node}/.github/workflows/ci.yml" && \
+     grep -q "gitleaks" "${repo_new_node}/.github/workflows/ci.yml"; then
+    pass "node-lib init creates AGENTS.md, .gitignore, standard ci.yml, and git hooks"
+  else
+    fail "node-lib init missing expected files or CI security/docs-filter directives"
+  fi
+  assert_cmd_passes "repo-standardize --audit passes on freshly standardized node-lib repo" "$REPO_STANDARDIZE" --audit "$repo_new_node"
+
+  repo_req="$(make_temp_repo "repo-req-checks" "main")"
+  printf '{"name":"req-app","scripts":{"check":"tsc --noEmit","test":"vitest run","build":"vite build"}}\n' > "${repo_req}/package.json"
+  assert_cmd_passes "repo-standardize --init --with-required-checks scaffolds paths-filter CI" "$REPO_STANDARDIZE" --init "$repo_req" --type node-app --with-required-checks
+  if grep -q "dorny/paths-filter" "${repo_req}/.github/workflows/ci.yml" && ! grep -q "paths-ignore:" "${repo_req}/.github/workflows/ci.yml"; then
+    pass "--with-required-checks uses in-job dorny/paths-filter instead of top-level paths-ignore"
+  else
+    fail "--with-required-checks did not generate safe paths-filter workflow"
+  fi
+
+  repo_drift="$(make_temp_repo "repo-drift" "main")"
+  printf '{"name":"drift-app","scripts":{"check":"tsc --noEmit","test":"vitest run","build":"vite build"}}\n' > "${repo_drift}/package.json"
+  mkdir -p "${repo_drift}/.agent/rules"
+  echo "old" > "${repo_drift}/.agent/rules/old.md"
+  assert_cmd_fails "repo-standardize --audit flags missing AGENTS.md, legacy .agent/, and missing ci.yml" "$REPO_STANDARDIZE" --audit "$repo_drift"
+else
+  fail "repo-standardize.sh missing or not executable"
 fi
 
 echo "----------------------------------------------"
