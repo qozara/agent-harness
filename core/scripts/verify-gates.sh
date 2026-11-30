@@ -37,17 +37,20 @@ if ! command -v node >/dev/null 2>&1 || [[ -f ".nvmrc" ]]; then
 fi
 
 if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
-  echo "Usage: verify-gates.sh [WORKSPACE_DIR] [--skip-build] [--skip-tests]"
+  echo "Usage: verify-gates.sh [WORKSPACE_DIR] [--skip-build] [--skip-tests] [--force-all]"
   echo "Runs deterministic SDLC quality gates: Branch Policy, Hygiene/Path Leak Check, Gitleaks, Typecheck, Lint, npm audit, Semgrep SAST, Tests, and Build."
+  echo "Automatically skips heavy code/test/build gates on docs-only changes unless --force-all is passed."
   exit 0
 fi
 
 SKIP_BUILD=false
 SKIP_TESTS=false
+FORCE_ALL=false
 for arg in "$@"; do
   case "$arg" in
     --skip-build) SKIP_BUILD=true ;;
     --skip-tests) SKIP_TESTS=true ;;
+    --force-all) FORCE_ALL=true ;;
   esac
 done
 
@@ -142,6 +145,40 @@ if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     echo "✅ [Gate 2b: Secrets] Zero secrets detected"
   else
     echo "⚠️  [Gate 2b: Secrets] gitleaks not installed — skipping secret scan (install via Brewfile)"
+  fi
+
+  # Docs-Only Fast Path: if every changed file is documentation/license, skip heavy code/test/build gates
+  if [[ "$FORCE_ALL" == "false" ]]; then
+    ALL_CHANGED_FILES="$(
+      {
+        if [[ -n "${BASELINE_REF:-}" ]] && git rev-parse HEAD >/dev/null 2>&1; then
+          git diff --name-only "${BASELINE_REF}...HEAD" 2>/dev/null || true
+        fi
+        git diff --cached --name-only 2>/dev/null || true
+        git diff --name-only 2>/dev/null || true
+        git ls-files --others --exclude-standard 2>/dev/null || true
+      } | awk 'NF' | sort -u
+    )"
+    if [[ -n "$ALL_CHANGED_FILES" ]]; then
+      DOCS_ONLY=true
+      while IFS= read -r cf; do
+        if [[ ! "$cf" =~ (\.[mM][dD]$|^(.*\/)?(LICENSE|COPYING)(\.[^/]+)?$) ]]; then
+          DOCS_ONLY=false
+          break
+        fi
+      done <<< "$ALL_CHANGED_FILES"
+      if [[ "$DOCS_ONLY" == "true" ]]; then
+        echo "ℹ️  [Docs-Only Fast Path] Only documentation files changed — skipping Typecheck, Lint, Audit, Semgrep, Tests & Build (pass --force-all to run full suite)."
+        if git rev-parse HEAD >/dev/null 2>&1; then
+          COMMIT_HASH="$(git rev-parse HEAD)"
+          touch "/tmp/.gate_passed_${COMMIT_HASH}"
+        fi
+        echo "============================================================"
+        echo "🎉 ALL APPLICABLE QUALITY GATES PASSED (DOCS-ONLY)"
+        echo "============================================================"
+        exit 0
+      fi
+    fi
   fi
 fi
 
