@@ -239,6 +239,27 @@ if [[ -x "$VERIFY_GATES" ]]; then
   echo "const p = '${LEAK_SAMPLE}';" > "${repo_vg}/leak.js"
   assert_cmd_fails "verify-gates fails on workstation path leak" "$VERIFY_GATES" "$repo_vg"
   rm -f "${repo_vg}/leak.js"
+
+  # Docs-only fast path tests (repo with intentionally failing test script)
+  repo_docs="$(make_temp_repo "repo-vg-docs" "main")"
+  printf '{"name":"docs-test","scripts":{"check":"exit 1","test":"exit 1","build":"exit 1"}}\n' > "${repo_docs}/package.json"
+  git -C "$repo_docs" add package.json
+  git -C "$repo_docs" commit -m "add package.json" >/dev/null 2>&1
+
+  git -C "$repo_docs" checkout -b chore/docs-only >/dev/null 2>&1
+  echo "# Updated Agents Guide" > "${repo_docs}/AGENTS.md"
+  git -C "$repo_docs" add AGENTS.md
+  git -C "$repo_docs" commit -m "docs: add AGENTS.md" >/dev/null 2>&1
+  assert_cmd_passes "verify-gates auto-skips heavy code/test/build gates on docs-only branch" "$VERIFY_GATES" "$repo_docs"
+  assert_cmd_fails "verify-gates --force-all runs heavy gates even on docs-only branch" "$VERIFY_GATES" "$repo_docs" --force-all
+
+  echo "Leaked path: ${LEAK_SAMPLE}" >> "${repo_docs}/AGENTS.md"
+  assert_cmd_fails "verify-gates still enforces path-leak gate on docs-only branch" "$VERIFY_GATES" "$repo_docs"
+  git -C "$repo_docs" checkout -- AGENTS.md
+
+  echo "export const x = 1;" > "${repo_docs}/index.ts"
+  git -C "$repo_docs" add index.ts
+  assert_cmd_fails "verify-gates runs heavy gates when branch mixes docs and code" "$VERIFY_GATES" "$repo_docs"
 else
   fail "verify-gates.sh missing or not executable"
 fi
