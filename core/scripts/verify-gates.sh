@@ -36,20 +36,23 @@ if ! command -v node >/dev/null 2>&1 && [[ -d "${NVM_DIR}/versions/node" ]]; the
 fi
 
 if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
-  echo "Usage: verify-gates.sh [WORKSPACE_DIR] [--skip-build] [--skip-tests] [--force-all]"
+  echo "Usage: verify-gates.sh [WORKSPACE_DIR] [--skip-build] [--skip-tests] [--force-all] [--strict-audit]"
   echo "Runs deterministic SDLC quality gates: Branch Policy, Hygiene/Path Leak Check, Gitleaks, Typecheck, Lint, npm audit, Semgrep SAST, Tests, and Build."
   echo "Automatically skips heavy code/test/build gates on docs-only changes unless --force-all is passed."
+  echo "Pass --strict-audit to fail on any npm audit vulnerability (low/moderate/high/critical)."
   exit 0
 fi
 
 SKIP_BUILD=false
 SKIP_TESTS=false
 FORCE_ALL=false
+STRICT_AUDIT=false
 for arg in "$@"; do
   case "$arg" in
     --skip-build) SKIP_BUILD=true ;;
     --skip-tests) SKIP_TESTS=true ;;
     --force-all) FORCE_ALL=true ;;
+    --strict-audit) STRICT_AUDIT=true ;;
   esac
 done
 
@@ -210,9 +213,15 @@ if [[ -f "package.json" ]]; then
   fi
 
   # Gate 5: Dependency Security Audit
-  echo "⏳ [Gate 5: Security Audit] Running npm audit --audit-level=high..."
-  npm audit --audit-level=high
-  echo "✅ [Gate 5: Security Audit] Zero high/critical vulnerabilities"
+  if [[ "$STRICT_AUDIT" == "true" ]]; then
+    echo "⏳ [Gate 5: Security Audit] Running strict npm audit (0 vulnerabilities allowed)..."
+    npm audit
+    echo "✅ [Gate 5: Security Audit] Zero vulnerabilities (strict)"
+  else
+    echo "⏳ [Gate 5: Security Audit] Running npm audit --audit-level=high..."
+    npm audit --audit-level=high
+    echo "✅ [Gate 5: Security Audit] Zero high/critical vulnerabilities"
+  fi
 fi
 
 # Gate 5b: Deterministic SAST (Semgrep)

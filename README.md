@@ -3,7 +3,7 @@
 A **vendor- and model-agnostic** engineering harness (**Portable Core + Thin Tool Adapters**) that powers daily **Google Antigravity** workflows while supporting **OpenCode** (Anthropic / OpenAI / Gemini + local **Ollama** / **LM Studio**), **Claude Code**, and generic `AGENTS.md` / Agent Skills runners with zero lock-in.
 
 It combines:
-- **Portable Core (`core/`):** Vendor-neutral SDLC rules, 13 lean global skills (including `/repo-standards`), deterministic pre-commit & pre-deploy gate scripts (with automatic docs-only fast path), repository bootstrap/audit script (`repo-standardize.sh`), canonical MCP server configs, and standard `AGENTS.md` + SHA-pinned GitHub Actions CI templates.
+- **Portable Core (`core/`):** Vendor-neutral SDLC rules, 14 lean global skills (including `/repo-standards` and `/deps-maintenance`), deterministic pre-commit, pre-deploy, and dependency maintenance scripts (`verify-gates.sh`, `deps-maintain.sh`, `repo-standardize.sh`), canonical MCP server configs, and standard `AGENTS.md` + SHA-pinned GitHub Actions templates.
 - **Deterministic Security & SAST:** **Gitleaks** secret scanning + **Semgrep** static analysis (both in Git hooks/`verify-gates.sh` and live via Semgrep MCP).
 - **Living Brownfield Specs (OpenSpec):** Spec-driven workflow (`/openspec-propose` -> `/openspec-apply-change` -> `/openspec-verify-change` -> `/openspec-archive-change`) for Tier A multi-package/schema features.
 - **Worktree Isolation, TDD & Independent Review (Superpowers):** `obra/superpowers` integration (`using-git-worktrees`, `test-driven-development`, `requesting-code-review`) paired with proportional ceremony (Tier B skips interactive brainstorming for single-prompt velocity).
@@ -69,11 +69,12 @@ agent-harness/
 ├── core/                                    # 100% Vendor- & Model-Agnostic Core
 │   ├── rules/
 │   │   └── sdlc-lifecycle-gates.md          # 4-phase SDLC, TDD, security gates, trace badge
-│   ├── skills/                              # 13 Lean Global Agent Skills (SKILL.md)
+│   ├── skills/                              # 14 Lean Global Agent Skills (SKILL.md)
 │   │   ├── feature-lifecycle/               # Tier B fast TDD vs. Tier A OpenSpec + worktrees + review
 │   │   ├── refactor-lifecycle/              # Baseline snapshot + behavior-preserving transforms
 │   │   ├── bugfix-lifecycle/                # Root-cause isolation + failing repro test first
 │   │   ├── predeploy-gate/                  # Gate skill + relative symlink to verify-gates.sh
+│   │   ├── deps-maintenance/                # /deps-maintenance — Deterministic DAG updater + agent escalation
 │   │   ├── repo-standards/                  # /repo-standards — Bootstrap & audit repos consistently
 │   │   ├── direct/                          # Minimal surgical execution (skips ceremony)
 │   │   ├── analyze/                         # Strict read-only investigation & proposal
@@ -84,8 +85,10 @@ agent-harness/
 │   │   ├── e2e-testing-patterns/
 │   │   └── openapi-spec-generation/
 │   ├── scripts/
-│   │   ├── verify-gates.sh                  # Branch, path/artifact leak, gitleaks, docs-only fast path, tsc, lint, npm audit, semgrep, tests, build
-│   │   ├── repo-standardize.sh              # --init / --audit / --audit-all repo bootstrapper & CI/standards auditor
+│   │   ├── verify-gates.sh                  # Branch, path/artifact leak, gitleaks, docs-only fast path, tsc, lint, npm audit (--strict-audit), semgrep, tests, build
+│   │   ├── deps-maintain.sh                 # Single/multi-repo non-breaking DAG updater + .git/deps-escalation.json handoff
+│   │   ├── lib/deps-graph.mjs               # Zero-dep Node 22 workspace Wave planner, peer-floor/override bumper & escalation writer
+│   │   ├── repo-standardize.sh              # --init / --audit / --audit-all repo bootstrapper & CI/standards auditor (--with-deps-hygiene)
 │   │   ├── git-pre-commit.sh                # Blocks main commits, .env* secrets, .sqlite/.ndjson/.db, path leaks, gitleaks
 │   │   └── git-pre-push.sh                  # Portable pre-push wrapper calling verify-gates.sh
 │   ├── mcp/
@@ -93,7 +96,7 @@ agent-harness/
 │   │   └── snyk.optional.json               # Optional Snyk MCP snippet
 │   └── templates/
 │       ├── AGENTS.md                        # Standard Qozara root AGENTS.md template
-│       └── workflows/                       # Canonical GitHub Actions CI templates (ci-node, ci-node-required-checks, ci-harness)
+│       └── workflows/                       # Canonical GitHub Actions templates (ci-node, ci-node-required-checks, ci-harness, deps-hygiene)
 ├── adapters/
 │   ├── antigravity/                         # Google Antigravity Adapter (~/.gemini/config/)
 │   │   ├── agent-orchestration.md           # Native Orchestrator (Carbon/Argon -> Hydrogen), /boost, /swarm
@@ -156,6 +159,33 @@ Every assistant response starts on line 1 with:
 | Bug Fix (`/bugfix-lifecycle`) | `> 🧭 [rules: agent-orchestration, sdlc-lifecycle-gates \| skill: bugfix-lifecycle \| agent: orchestrator]` |
 | Independent Reviewer (`@reviewer`) | `> 🧭 [rules: agent-orchestration, sdlc-lifecycle-gates \| skill: predeploy-gate \| agent: reviewer]` |
 | Pre-Deploy Gate (`/predeploy-gate`) | `> 🧭 [rules: agent-orchestration, sdlc-lifecycle-gates \| skill: predeploy-gate \| agent: orchestrator]` |
+| Dependency Maintenance (`/deps-maintenance`) | `> 🧭 [rules: agent-orchestration, sdlc-lifecycle-gates \| skill: deps-maintenance \| agent: orchestrator]` |
+| Repo Standardization (`/repo-standards`) | `> 🧭 [rules: agent-orchestration, sdlc-lifecycle-gates \| skill: repo-standards \| agent: orchestrator]` |
+
+---
+
+## Automated Dependency Hygiene (Local + Standalone GitHub Actions)
+
+`agent-harness` separates deterministic dependency maintenance from AI-assisted recovery so routine updates spend **0 LLM tokens** while breaking upgrades or cross-major CVEs automatically escalate to your agent:
+
+### 1. Local Multi-Repo Driver (`deps-maintain.sh` / `/deps-maintenance`)
+- **Zero Lock-In & Topological Waves:** Scans any workspace directory (`--all <parent_dir>`) or single repo (`--repo <dir>`), skips static/archived repos, orders library producers (`Wave 0`) before downstream consumers (`Wave 1+`), preserves `peerDependencies` compatibility floors, syncs matching `overrides` entries, verifies `npm ci --dry-run`, and runs `verify-gates.sh --strict-audit` (`0` vulnerabilities across all severities).
+- **Agent-on-Exception Handoff (Exit `2`):** If `npm audit`, typecheck, tests, or build fail, `deps-maintain.sh` writes `<repo>/.git/deps-escalation.json` and either invokes `--on-error <cmd>` (e.g., `opencode run ...`) or stops with Exit `2` so Antigravity resolves the breaking fix and re-verifies deterministically.
+- **Usage:**
+  ```bash
+  # Preview topological Wave order across all sibling repos
+  ~/.config/agent-harness/core/scripts/deps-maintain.sh --all ~/my-projects --dry-run
+
+  # Update one repo locally or open PRs across all sibling repos
+  ~/.config/agent-harness/core/scripts/deps-maintain.sh --repo "$(pwd)"
+  ~/.config/agent-harness/core/scripts/deps-maintain.sh --all ~/my-projects --mode pr --check-draft-prs
+  ```
+
+### 2. Standalone Per-Repo GitHub Actions Template (`--with-deps-hygiene`)
+- `repo-standardize.sh --init <repo> --with-deps-hygiene` copies a **self-contained** `.github/workflows/deps-hygiene.yml` (zero dependency on `agent-harness`, zero LLM API keys, zero PATs):
+  - **Quota-Safe Schedule Toggle (OFF by default):** Scheduled runs execute **only** when repository variable `ENABLE_DEPS_HYGIENE_SCHEDULE` is set to `'true'` (`gh variable set ENABLE_DEPS_HYGIENE_SCHEDULE --body "true"`). When off, GitHub skips the job before provisioning a runner (**0 Actions minutes consumed**). Manual **Run workflow** (`workflow_dispatch`) always works.
+  - **Staggered Crons & No-Op Fast Exit:** Library repos (`node-lib`) run Mondays at `06:00 UTC`; app repos (`node-app`) run Mondays at `07:00 UTC`. If nothing changed and `npm audit` is clean, the job exits early without running heavy test/build suites.
+  - **Draft PR Escalation:** Clean updates open/update a ready PR on `chore/deps-hygiene`; failing audits/checks open a **Draft PR** (`[Needs Agent]`) for local pickup via `/deps-maintenance`. Note: GitHub requires *"Allow GitHub Actions to create and approve pull requests"* enabled in repo Actions settings for `GITHUB_TOKEN` PR creation.
 
 ---
 

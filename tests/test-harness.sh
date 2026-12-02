@@ -104,12 +104,19 @@ echo "=== Running qozara/agent-harness Test Suite ==="
 echo "[Suite 1] Repository structure & skill pruning"
 core_skill_count="$(find "${HARNESS_ROOT}/core/skills" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')"
 opt_skill_count="$(find "${HARNESS_ROOT}/optional-skills" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')"
-assert_eq "13" "$core_skill_count" "core/skills contains exactly 13 skills"
+assert_eq "14" "$core_skill_count" "core/skills contains exactly 14 skills"
 assert_eq "9" "$opt_skill_count" "optional-skills contains exactly 9 skills"
-if [[ -f "${HARNESS_ROOT}/core/mcp/mcp-servers.json" ]] && [[ -f "${HARNESS_ROOT}/adapters/opencode/opencode.template.json" ]] && [[ -f "${HARNESS_ROOT}/core/templates/AGENTS.md" ]]; then
-  pass "core MCP, OpenCode template, and AGENTS.md template exist"
+if [[ -f "${HARNESS_ROOT}/core/mcp/mcp-servers.json" ]] && \
+   [[ -f "${HARNESS_ROOT}/adapters/opencode/opencode.template.json" ]] && \
+   [[ -f "${HARNESS_ROOT}/core/templates/AGENTS.md" ]] && \
+   [[ -x "${HARNESS_ROOT}/core/scripts/deps-maintain.sh" ]] && \
+   [[ -f "${HARNESS_ROOT}/core/scripts/lib/deps-graph.mjs" ]] && \
+   [[ -f "${HARNESS_ROOT}/core/skills/deps-maintenance/SKILL.md" ]] && \
+   [[ -f "${HARNESS_ROOT}/adapters/antigravity/workflows/deps-maintenance.md" ]] && \
+   [[ -f "${HARNESS_ROOT}/core/templates/workflows/deps-hygiene.yml" ]]; then
+  pass "core MCP, OpenCode template, AGENTS.md template, and deps-maintenance files exist"
 else
-  fail "missing core/mcp/mcp-servers.json, opencode.template.json, or core/templates/AGENTS.md"
+  fail "missing expected core/adapter/template files for deps-maintenance"
 fi
 
 # ------------------------------------------------------------------------------
@@ -236,6 +243,13 @@ if [[ -x "$VERIFY_GATES" ]]; then
   echo "clean change" > "${repo_vg}/note.md"
   git -C "$repo_vg" add note.md
   assert_cmd_passes "verify-gates passes clean refactor branch" "$VERIFY_GATES" "$repo_vg"
+  vg_help="$("$VERIFY_GATES" --help 2>&1)"
+  if [[ "$vg_help" == *"--strict-audit"* ]]; then
+    pass "verify-gates --help documents --strict-audit"
+  else
+    fail "verify-gates --help missing --strict-audit"
+  fi
+  assert_cmd_passes "verify-gates --strict-audit passes on clean branch" "$VERIFY_GATES" "$repo_vg" --strict-audit
 
   echo "const p = '${LEAK_SAMPLE}';" > "${repo_vg}/leak.js"
   assert_cmd_fails "verify-gates fails on workstation path leak" "$VERIFY_GATES" "$repo_vg"
@@ -369,8 +383,126 @@ if [[ -x "$REPO_STANDARDIZE" ]]; then
   mkdir -p "${repo_drift}/.agent/rules"
   echo "old" > "${repo_drift}/.agent/rules/old.md"
   assert_cmd_fails "repo-standardize --audit flags missing AGENTS.md, legacy .agent/, and missing ci.yml" "$REPO_STANDARDIZE" --audit "$repo_drift"
+
+  # --with-deps-hygiene tests (node-lib vs node-app cron schedules & independence)
+  repo_hyg_lib="$(make_temp_repo "repo-hyg-lib" "main")"
+  printf '{"name":"hyg-lib","scripts":{"test":"vitest run"}}\n' > "${repo_hyg_lib}/package.json"
+  assert_cmd_passes "repo-standardize --init --with-deps-hygiene scaffolds node-lib" "$REPO_STANDARDIZE" --init "$repo_hyg_lib" --type node-lib --with-deps-hygiene
+  if [[ -f "${repo_hyg_lib}/.github/workflows/deps-hygiene.yml" ]] && \
+     grep -q "0 6 \* \* 1" "${repo_hyg_lib}/.github/workflows/deps-hygiene.yml" && \
+     grep -q "vars.ENABLE_DEPS_HYGIENE_SCHEDULE == 'true'" "${repo_hyg_lib}/.github/workflows/deps-hygiene.yml" && \
+     grep -q "workflow_dispatch" "${repo_hyg_lib}/.github/workflows/deps-hygiene.yml" && \
+     grep -q "actions/checkout@11d5960a326750d5838078e36cf38b85af677262" "${repo_hyg_lib}/.github/workflows/deps-hygiene.yml" && \
+     ! grep -q "agent-harness" "${repo_hyg_lib}/.github/workflows/deps-hygiene.yml"; then
+    pass "node-lib deps-hygiene.yml uses 06:00 Monday cron, schedule toggle, pinned SHAs, and zero agent-harness refs"
+  else
+    fail "node-lib deps-hygiene.yml missing expected schedule, SHA pins, or independence"
+  fi
+  assert_cmd_passes "repo-standardize --audit passes with deps-hygiene.yml" "$REPO_STANDARDIZE" --audit "$repo_hyg_lib"
+
+  repo_hyg_app="$(make_temp_repo "repo-hyg-app" "main")"
+  printf '{"name":"hyg-app","scripts":{"test":"vitest run"}}\n' > "${repo_hyg_app}/package.json"
+  assert_cmd_passes "repo-standardize --init --with-deps-hygiene scaffolds node-app" "$REPO_STANDARDIZE" --init "$repo_hyg_app" --type node-app --with-deps-hygiene
+  if [[ -f "${repo_hyg_app}/.github/workflows/deps-hygiene.yml" ]] && \
+     grep -q "0 7 \* \* 1" "${repo_hyg_app}/.github/workflows/deps-hygiene.yml"; then
+    pass "node-app deps-hygiene.yml uses 07:00 Monday cron"
+  else
+    fail "node-app deps-hygiene.yml missing 07:00 Monday cron"
+  fi
 else
   fail "repo-standardize.sh missing or not executable"
+fi
+
+# ------------------------------------------------------------------------------
+# 7. core/scripts/deps-maintain.sh & lib/deps-graph.mjs Tests
+# ------------------------------------------------------------------------------
+echo "[Suite 7] core/scripts/deps-maintain.sh & lib/deps-graph.mjs"
+DEPS_MAINTAIN="${HARNESS_ROOT}/core/scripts/deps-maintain.sh"
+DEPS_GRAPH="${HARNESS_ROOT}/core/scripts/lib/deps-graph.mjs"
+if [[ -x "$DEPS_MAINTAIN" && -f "$DEPS_GRAPH" ]]; then
+  assert_cmd_passes "deps-maintain.sh --help exits 0" "$DEPS_MAINTAIN" --help
+
+  # Synthetic 3-repo workspace: lib-a (@demo/lib-a), app-b (depends on @demo/lib-a), site-c (static)
+  TMP_WS="${TMP_ROOT}/deps-ws"
+  mkdir -p "$TMP_WS"
+  ws_lib="$(make_temp_repo "deps-ws/lib-a" "main")"
+  mkdir -p "${ws_lib}/packages/core"
+  printf '{"name":"lib-a-root","private":true,"workspaces":["packages/*"],"devDependencies":{"react":"^18.3.1","typescript":"^5.6.3","vitest":"^5.0.5"},"overrides":{"@vitest/mocker":"5.0.5","vite":"6.4.5"}}\n' > "${ws_lib}/package.json"
+  printf '{"name":"@demo/lib-a","version":"1.0.0","publishConfig":{"access":"public"},"peerDependencies":{"react":">=18.0.0 <20.0.0"}}\n' > "${ws_lib}/packages/core/package.json"
+  git -C "$ws_lib" add -A && git -C "$ws_lib" commit -m "init lib" >/dev/null 2>&1
+
+  ws_app="$(make_temp_repo "deps-ws/app-b" "main")"
+  printf '{"name":"@demo/app-b","version":"1.0.0","dependencies":{"@demo/lib-a":"^1.0.0"}}\n' > "${ws_app}/package.json"
+  git -C "$ws_app" add -A && git -C "$ws_app" commit -m "init app" >/dev/null 2>&1
+
+  ws_site="$(make_temp_repo "deps-ws/site-c" "main")"
+  echo "<html></html>" > "${ws_site}/index.html"
+  git -C "$ws_site" add -A && git -C "$ws_site" commit -m "init site" >/dev/null 2>&1
+
+  waves_json="$(node "$DEPS_GRAPH" plan-waves "$TMP_WS")"
+  waves_check="$(node -e '
+    const data = JSON.parse(process.argv[1]);
+    const w0 = (data.waves[0] || []).map(r => r.name);
+    const w1 = (data.waves[1] || []).map(r => r.name);
+    const all = data.waves.flat().map(r => r.name);
+    if (w0.includes("lib-a") && w1.includes("app-b") && !all.includes("site-c")) process.exit(0);
+    process.exit(1);
+  ' "$waves_json" && echo "ok" || echo "fail")"
+  assert_eq "ok" "$waves_check" "plan-waves places lib-a in Wave 0, app-b in Wave 1, and omits static site-c"
+
+  outdated_file="${TMP_ROOT}/outdated.json"
+  cat > "$outdated_file" <<'EOF'
+{
+  "react": { "current": "18.3.1", "wanted": "19.3.1", "latest": "19.3.1" },
+  "typescript": { "current": "5.6.3", "wanted": "5.9.3", "latest": "7.0.2" },
+  "vitest": { "current": "5.0.5", "wanted": "5.1.2", "latest": "5.1.2" }
+}
+EOF
+  published_file="${TMP_ROOT}/published.json"
+  printf '{"@demo/lib-a":"1.0.1"}\n' > "$published_file"
+
+  node "$DEPS_GRAPH" bump-manifests "$ws_lib" --outdated-json "$outdated_file" --bump-patch-public >/dev/null
+  lib_check="$(node -e '
+    const fs = require("fs");
+    const root = JSON.parse(fs.readFileSync(process.argv[1] + "/package.json", "utf8"));
+    const pkg = JSON.parse(fs.readFileSync(process.argv[1] + "/packages/core/package.json", "utf8"));
+    if (root.devDependencies.react === "^18.3.1" &&
+        root.devDependencies.typescript === "^5.9.3" &&
+        root.devDependencies.vitest === "^5.1.2" &&
+        root.overrides["@vitest/mocker"] === "5.1.2" &&
+        pkg.version === "1.0.1") process.exit(0);
+    process.exit(1);
+  ' "$ws_lib" && echo "ok" || echo "fail")"
+  assert_eq "ok" "$lib_check" "bump-manifests preserves peer floor, bumps wanted, syncs overrides, and bumps public patch"
+
+  node "$DEPS_GRAPH" bump-manifests "$ws_app" --published-json "$published_file" >/dev/null
+  app_check="$(node -e '
+    const fs = require("fs");
+    const appPkg = JSON.parse(fs.readFileSync(process.argv[1] + "/package.json", "utf8"));
+    if (appPkg.dependencies["@demo/lib-a"] === "^1.0.1") process.exit(0);
+    process.exit(1);
+  ' "$ws_app" && echo "ok" || echo "fail")"
+  assert_eq "ok" "$app_check" "bump-manifests updates consumer range from published-json"
+
+  git -C "$ws_app" checkout -- package.json
+  log_file="${TMP_ROOT}/fail.log"
+  printf 'line1\nERR audit failed\n' > "$log_file"
+  node "$DEPS_GRAPH" write-escalation "$ws_app" --step audit --log-file "$log_file" >/dev/null
+  if [[ -f "${ws_app}/.git/deps-escalation.json" ]] && [[ -z "$(git -C "$ws_app" status --porcelain)" ]]; then
+    pass "write-escalation writes untracked .git/deps-escalation.json cleanly"
+  else
+    fail "write-escalation missing file or dirtied working tree"
+  fi
+
+  git -C "$ws_lib" checkout -- package.json packages/core/package.json
+  dry_out="$("$DEPS_MAINTAIN" --all "$TMP_WS" --dry-run 2>&1)"
+  if [[ "$dry_out" == *"Wave 0"* ]] && [[ "$dry_out" == *"lib-a"* ]] && [[ "$dry_out" == *"Wave 1"* ]] && [[ "$dry_out" == *"app-b"* ]]; then
+    pass "deps-maintain.sh --all --dry-run prints Wave 0 and Wave 1 plan"
+  else
+    fail "deps-maintain.sh --all --dry-run unexpected output: $dry_out"
+  fi
+else
+  fail "deps-maintain.sh or lib/deps-graph.mjs missing/not executable"
 fi
 
 echo "----------------------------------------------"

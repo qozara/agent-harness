@@ -44,3 +44,9 @@ Before declaring any task complete, opening a PR, or pushing a branch, execute `
   - Never delete, skip (`.skip`), or weaken assertions in existing tests to force a green build.
   - Never commit generated databases (`.sqlite`, `.ndjson`, `.db`), `.env` secrets, or ephemeral `implementation_plan.md` files unless explicitly tracked by the repo.
   - Never leak absolute workstation paths (OS user home directories or `file:///` absolute URIs) or personal PII into code, tests, ADRs, or documentation.
+
+## Built-In Repository Maintenance Utilities (Use Before Manual Loops)
+When maintaining, auditing, or bootstrapping repositories, always invoke the harness's deterministic scripts first and reserve LLM effort for escalated failures:
+- **Pre-Deploy Verification (`verify-gates.sh`):** Run `~/.config/agent-harness/core/scripts/verify-gates.sh "$(pwd)"` (add `--strict-audit` to enforce 0 total `npm audit` vulnerabilities across all severities).
+- **Dependency & Audit Maintenance (`/deps-maintenance`):** Run `~/.config/agent-harness/core/scripts/deps-maintain.sh --repo "$(pwd)"` or `--all "<parent_dir>"` to update non-breaking packages in topological Wave order and only escalate on `.git/deps-escalation.json` (Exit `2`) or open `chore/deps-hygiene` Draft PRs.
+- **Repository Standardization (`/repo-standards`):** Run `~/.config/agent-harness/core/scripts/repo-standardize.sh --audit "$(pwd)"` (or `--init <dir> --with-deps-hygiene`) to verify or scaffold `AGENTS.md`, `.gitignore`, Git hooks, CI workflows, and standalone `deps-hygiene.yml`.
