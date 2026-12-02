@@ -49,6 +49,9 @@ This document defines operational guidelines, architectural constraints, and non
 # Run deterministic SDLC quality gates (branch, leaks, gitleaks, typecheck, lint, audit, semgrep, tests, build)
 ~/.config/agent-harness/core/scripts/verify-gates.sh "$(pwd)"
 
+# Run deterministic non-breaking dependency & strict npm audit maintenance (use --all .. for multi-repo)
+~/.config/agent-harness/core/scripts/deps-maintain.sh --repo "$(pwd)"
+
 # Project checks (customize per repository)
 npm run check
 npm run lint

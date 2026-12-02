@@ -69,6 +69,7 @@ ensure_executable() {
     chmod +x "${CORE_DIR}/scripts/git-pre-commit.sh" 2>/dev/null || true
     chmod +x "${CORE_DIR}/scripts/git-pre-push.sh" 2>/dev/null || true
     chmod +x "${CORE_DIR}/scripts/repo-standardize.sh" 2>/dev/null || true
+    chmod +x "${CORE_DIR}/scripts/deps-maintain.sh" 2>/dev/null || true
     chmod +x "${ANTIGRAVITY_DIR}/pre-tool-guard.sh" 2>/dev/null || true
     chmod +x "${SCRIPT_DIR}/tests/test-harness.sh" 2>/dev/null || true
 }
@@ -413,8 +414,10 @@ run_doctor() {
                     "${HOME}/.gemini/config/rules/sdlc-lifecycle-gates.md" \
                     "${HOME}/.gemini/config/rules/agent-orchestration.md" \
                     "${HOME}/.gemini/config/skills/feature-lifecycle" \
+                    "${HOME}/.gemini/config/skills/deps-maintenance" \
                     "${HOME}/.gemini/config/agents/reviewer.md" \
                     "${HOME}/.gemini/config/scripts/git-pre-commit.sh" \
+                    "${HOME}/.gemini/config/scripts/deps-maintain.sh" \
                     "${HOME}/.gemini/config/scripts/pre-tool-guard.sh" \
                     "${HOME}/.gemini/config/hooks.json"; do
                     if [[ -e "$p" ]]; then

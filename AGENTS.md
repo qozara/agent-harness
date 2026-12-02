@@ -37,6 +37,9 @@ This document defines operational guidelines, architectural invariants, and veri
 
 # Run deterministic quality gates (branch policy, path/artifact leaks, gitleaks, semgrep)
 ./core/scripts/verify-gates.sh "$(pwd)"
+
+# Preview multi-repo dependency maintenance Wave plan (dry-run)
+./core/scripts/deps-maintain.sh --all "$(dirname "$(pwd)")" --dry-run
 ```
 
 ---
@@ -46,13 +49,14 @@ This document defines operational guidelines, architectural invariants, and veri
 | Component | File Path |
 | :--- | :--- |
 | Vendor-Agnostic SDLC Rules | `core/rules/sdlc-lifecycle-gates.md` |
-| Core Portable Skills (13) | `core/skills/` |
+| Core Portable Skills (14) | `core/skills/` |
 | Optional Domain Skills (9) | `optional-skills/` |
 | Deterministic Gate Runner | `core/scripts/verify-gates.sh` |
+| Dependency Maintenance Driver & DAG Planner | `core/scripts/deps-maintain.sh`, `core/scripts/lib/deps-graph.mjs` |
 | Repo Bootstrap & Standards Auditor | `core/scripts/repo-standardize.sh` |
 | Git Pre-Commit & Pre-Push Hooks | `core/scripts/git-pre-commit.sh`, `core/scripts/git-pre-push.sh` |
 | Canonical MCP Definitions | `core/mcp/mcp-servers.json` |
-| Standard `AGENTS.md` & CI Templates | `core/templates/AGENTS.md`, `core/templates/workflows/` |
+| Standard `AGENTS.md` & CI/Hygiene Templates | `core/templates/AGENTS.md`, `core/templates/workflows/` |
 | Antigravity Adapter (Rules, Hooks, Subagents) | `adapters/antigravity/` |
 | OpenCode Adapter (Multi-Provider + Ollama) | `adapters/opencode/opencode.template.json` |
 | Multi-Target Installer & Health Check | `setup-symlinks.sh` |

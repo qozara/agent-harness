@@ -34,7 +34,7 @@ Guarantees consistent engineering hygiene, security gates, and GitHub Actions CI
   --init /path/to/new-repo \
   --type node-lib          # node-app | node-lib | static-site | harness (auto-detected if omitted)
 ```
-Add `--with-required-checks` if `main` will enforce required status checks via a GitHub Ruleset, and `--apply-gh-protection` (optional) to create the standard `main` branch protection ruleset via `gh api`.
+Add `--with-required-checks` if `main` will enforce required status checks via a GitHub Ruleset, `--with-deps-hygiene` to scaffold a standalone `.github/workflows/deps-hygiene.yml` (staggered Monday `06:00` UTC for `node-lib` / `07:00` UTC for `node-app`, schedule **off by default** unless repository variable `ENABLE_DEPS_HYGIENE_SCHEDULE == 'true'`, manual `workflow_dispatch` always available, zero API keys, Draft PR on escalation), and `--apply-gh-protection` (optional) to create the standard `main` branch protection ruleset via `gh api`.
 
 ### 2. Audit One Repository or All Sibling Repositories
 ```bash

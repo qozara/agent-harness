@@ -31,6 +31,7 @@ MODE=""
 TARGET_PATH="$(pwd)"
 REPO_TYPE="auto"
 WITH_REQUIRED_CHECKS=false
+WITH_DEPS_HYGIENE=false
 APPLY_GH_PROTECTION=false
 CHECK_GITHUB=false
 DRY_RUN=false
@@ -47,6 +48,7 @@ Modes:
 Options:
   --type <type>             Repo type: auto (default), node-app, node-lib, static-site, harness
   --with-required-checks    Use in-job dorny/paths-filter CI template (safe for GitHub Rulesets)
+  --with-deps-hygiene       Scaffold standalone .github/workflows/deps-hygiene.yml (cron off by default)
   --apply-gh-protection     Apply standard main branch ruleset on GitHub via gh api (requires origin)
   --check-github            Include live GitHub Actions & ruleset inspection during --audit
   --dry-run                 Preview --init actions without writing files
@@ -272,6 +274,24 @@ run_init() {
     else
       echo "  ✅ .github/workflows/ci.yml already exists"
     fi
+
+    if [[ "$WITH_DEPS_HYGIENE" == "true" ]]; then
+      local dh_dest="${dir}/.github/workflows/deps-hygiene.yml"
+      local dh_src="${TEMPLATES_DIR}/workflows/deps-hygiene.yml"
+      local dh_cron="0 6 * * 1"
+      [[ "$detected_type" == "node-app" ]] && dh_cron="0 7 * * 1"
+      if [[ ! -f "$dh_dest" ]]; then
+        if [[ "$DRY_RUN" == "true" ]]; then
+          echo "  [dry-run] Would create ${dh_dest} (cron: ${dh_cron})"
+        else
+          mkdir -p "${dir}/.github/workflows"
+          sed "s|__DEPS_CRON__|${dh_cron}|g" "$dh_src" > "$dh_dest"
+          echo "  ✅ Created .github/workflows/deps-hygiene.yml (cron: ${dh_cron}, enabled via vars.ENABLE_DEPS_HYGIENE_SCHEDULE)"
+        fi
+      else
+        echo "  ✅ .github/workflows/deps-hygiene.yml already exists"
+      fi
+    fi
   elif [[ "$detected_type" == "harness" ]]; then
     local wf_dest="${dir}/.github/workflows/ci.yml"
     if [[ ! -f "$wf_dest" ]]; then
@@ -396,6 +416,16 @@ audit_single_repo() {
         fi
       fi
     fi
+
+    local dh_file="${dir}/.github/workflows/deps-hygiene.yml"
+    if [[ -f "$dh_file" ]]; then
+      if grep -q "ENABLE_DEPS_HYGIENE_SCHEDULE" "$dh_file" && grep -q "workflow_dispatch" "$dh_file"; then
+        echo "  ✅ deps-hygiene.yml includes schedule toggle and workflow_dispatch"
+      else
+        echo "  ⚠️  deps-hygiene.yml missing ENABLE_DEPS_HYGIENE_SCHEDULE toggle or workflow_dispatch"
+        issues=$((issues + 1))
+      fi
+    fi
   fi
 
   # 5. Optional live GitHub check
@@ -453,6 +483,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --with-required-checks)
       WITH_REQUIRED_CHECKS=true
+      shift
+      ;;
+    --with-deps-hygiene)
+      WITH_DEPS_HYGIENE=true
       shift
       ;;
     --apply-gh-protection)
