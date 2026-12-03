@@ -501,6 +501,13 @@ EOF
   else
     fail "deps-maintain.sh --all --dry-run unexpected output: $dry_out"
   fi
+
+  # Portability check: core/scripts and core/templates must never hardcode org/repo names or local workspace paths
+  if grep -rnE "quomida|quozen|ai-proxy|cloud-sync|google-auth|pwa-kit|@qozara|VSCodeProjects" "${HARNESS_ROOT}/core/scripts" "${HARNESS_ROOT}/core/templates" >/dev/null 2>&1; then
+    fail "core/scripts or core/templates contains hardcoded repo/org/workspace names"
+  else
+    pass "core/scripts and core/templates contain zero hardcoded repo/org/workspace names"
+  fi
 else
   fail "deps-maintain.sh or lib/deps-graph.mjs missing/not executable"
 fi

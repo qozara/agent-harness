@@ -42,3 +42,23 @@ Runs deterministic non-breaking dependency updates and strict `npm audit` verifi
 4. **Diff Safety Policy (NON-NEGOTIABLE):**
    - **Manifest-only diff** (`package.json` + `package-lock.json` only) with all strict gates green → eligible for `--mode auto-merge`.
    - **Source, test, or CI workflow files modified** during agent recovery → keep in a standard PR for human review (and run `@reviewer` on multi-file changes); **never** unattended auto-merge into `main`.
+
+## GitHub Actions Controls (Standalone Option 2A)
+
+Any Node repository standardized with `--with-deps-hygiene` runs `.github/workflows/deps-hygiene.yml` independently with zero dependency on `agent-harness`:
+
+- **Scaffold on a new or existing repo:**
+  ```bash
+  ~/.config/agent-harness/core/scripts/repo-standardize.sh --init <repo_dir> --type <node-lib|node-app> --with-deps-hygiene
+  gh variable set ENABLE_DEPS_HYGIENE_SCHEDULE --body "false" -R <owner>/<repo>
+  ```
+- **Toggle weekly scheduled runs (0 Actions minutes when `false`):**
+  ```bash
+  gh variable set ENABLE_DEPS_HYGIENE_SCHEDULE --body "true"  -R <owner>/<repo>
+  gh variable set ENABLE_DEPS_HYGIENE_SCHEDULE --body "false" -R <owner>/<repo>
+  ```
+- **Trigger manually anytime (bypasses schedule toggle):**
+  ```bash
+  gh workflow run deps-hygiene.yml -R <owner>/<repo>
+  ```
+- **PR creation prerequisite:** Ensure *"Allow GitHub Actions to create and approve pull requests"* is enabled in Organization/Repository **Settings → Actions → General → Workflow permissions**.
