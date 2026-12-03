@@ -53,6 +53,7 @@ This document defines operational guidelines, architectural invariants, and veri
 | Optional Domain Skills (9) | `optional-skills/` |
 | Deterministic Gate Runner | `core/scripts/verify-gates.sh` |
 | Dependency Maintenance Driver & DAG Planner | `core/scripts/deps-maintain.sh`, `core/scripts/lib/deps-graph.mjs` |
+| GitHub Actions Hygiene Schedule Controller | `core/scripts/deps-schedule.sh` |
 | Repo Bootstrap & Standards Auditor | `core/scripts/repo-standardize.sh` |
 | Git Pre-Commit & Pre-Push Hooks | `core/scripts/git-pre-commit.sh`, `core/scripts/git-pre-push.sh` |
 | Canonical MCP Definitions | `core/mcp/mcp-servers.json` |

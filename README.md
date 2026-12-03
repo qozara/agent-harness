@@ -3,7 +3,7 @@
 A **vendor- and model-agnostic** engineering harness (**Portable Core + Thin Tool Adapters**) that powers daily **Google Antigravity** workflows while supporting **OpenCode** (Anthropic / OpenAI / Gemini + local **Ollama** / **LM Studio**), **Claude Code**, and generic `AGENTS.md` / Agent Skills runners with zero lock-in.
 
 It combines:
-- **Portable Core (`core/`):** Vendor-neutral SDLC rules, 14 lean global skills (including `/repo-standards` and `/deps-maintenance`), deterministic pre-commit, pre-deploy, and dependency maintenance scripts (`verify-gates.sh`, `deps-maintain.sh`, `repo-standardize.sh`), canonical MCP server configs, and standard `AGENTS.md` + SHA-pinned GitHub Actions templates.
+- **Portable Core (`core/`):** Vendor-neutral SDLC rules, 14 lean global skills (including `/repo-standards` and `/deps-maintenance`), deterministic pre-commit, pre-deploy, and dependency maintenance scripts (`verify-gates.sh`, `deps-maintain.sh`, `deps-schedule.sh`, `repo-standardize.sh`), canonical MCP server configs, and standard `AGENTS.md` + SHA-pinned GitHub Actions templates.
 - **Deterministic Security & SAST:** **Gitleaks** secret scanning + **Semgrep** static analysis (both in Git hooks/`verify-gates.sh` and live via Semgrep MCP).
 - **Living Brownfield Specs (OpenSpec):** Spec-driven workflow (`/openspec-propose` -> `/openspec-apply-change` -> `/openspec-verify-change` -> `/openspec-archive-change`) for Tier A multi-package/schema features.
 - **Worktree Isolation, TDD & Independent Review (Superpowers):** `obra/superpowers` integration (`using-git-worktrees`, `test-driven-development`, `requesting-code-review`) paired with proportional ceremony (Tier B skips interactive brainstorming for single-prompt velocity).
@@ -87,6 +87,7 @@ agent-harness/
 │   ├── scripts/
 │   │   ├── verify-gates.sh                  # Branch, path/artifact leak, gitleaks, docs-only fast path, tsc, lint, npm audit (--strict-audit), semgrep, tests, build
 │   │   ├── deps-maintain.sh                 # Single/multi-repo non-breaking DAG updater + .git/deps-escalation.json handoff
+│   │   ├── deps-schedule.sh                 # Enable/disable/status/run GitHub Actions deps-hygiene schedule (--all or single repo)
 │   │   ├── lib/deps-graph.mjs               # Zero-dep Node 22 workspace Wave planner, peer-floor/override bumper & escalation writer
 │   │   ├── repo-standardize.sh              # --init / --audit / --audit-all repo bootstrapper & CI/standards auditor (--with-deps-hygiene)
 │   │   ├── git-pre-commit.sh                # Blocks main commits, .env* secrets, .sqlite/.ndjson/.db, path leaks, gitleaks
@@ -205,29 +206,35 @@ Every assistant response starts on line 1 with:
      --init ~/my-projects/my-new-repo --type node-lib --with-deps-hygiene
 
    # Initialize schedule toggle variable as off so weekly cron consumes 0 Actions minutes until enabled
-   gh variable set ENABLE_DEPS_HYGIENE_SCHEDULE --body "false" -R <owner>/my-new-repo
+   ~/.config/agent-harness/core/scripts/deps-schedule.sh disable my-new-repo --projects-dir ~/my-projects
    ```
 
-3. **Turn Weekly Scheduled Runs On or Off per Repo (Quota Control):**
-   Scheduled cron runs evaluate `if: github.event_name != 'schedule' || vars.ENABLE_DEPS_HYGIENE_SCHEDULE == 'true'`. When set to `"false"` (or unset), GitHub skips the job **before** provisioning a runner (**0 Actions minutes consumed**).
+3. **Turn Weekly Scheduled Runs On or Off (`deps-schedule.sh` Quota Control):**
+   Scheduled cron runs evaluate `if: github.event_name != 'schedule' || vars.ENABLE_DEPS_HYGIENE_SCHEDULE == 'true'`. When disabled (`"false"` or unset), GitHub skips the job **before** provisioning a runner (**0 Actions minutes consumed**). Use `deps-schedule.sh` on a single repository (name, local path, or `owner/repo`) or `--all` repositories containing `.github/workflows/deps-hygiene.yml`:
    ```bash
-   # Enable weekly Monday schedule for a repo
-   gh variable set ENABLE_DEPS_HYGIENE_SCHEDULE --body "true" -R <owner>/<repo>
+   # Single repository (resolves owner/repo from local git origin remote or accepts owner/repo)
+   ~/.config/agent-harness/core/scripts/deps-schedule.sh enable my-app
+   ~/.config/agent-harness/core/scripts/deps-schedule.sh disable my-app
+   ~/.config/agent-harness/core/scripts/deps-schedule.sh status my-app
 
-   # Disable weekly schedule for a repo (e.g. to conserve GitHub Actions quota)
-   gh variable set ENABLE_DEPS_HYGIENE_SCHEDULE --body "false" -R <owner>/<repo>
+   # Portfolio-wide toggle across all hygiene-enabled repos in your workspace
+   ~/.config/agent-harness/core/scripts/deps-schedule.sh enable --all --projects-dir ~/my-projects
+   ~/.config/agent-harness/core/scripts/deps-schedule.sh disable --all --projects-dir ~/my-projects
+   ~/.config/agent-harness/core/scripts/deps-schedule.sh status --all --projects-dir ~/my-projects
 
-   # Check current toggle state
-   gh variable list -R <owner>/<repo>
+   # Preview commands without mutating GitHub variables
+   ~/.config/agent-harness/core/scripts/deps-schedule.sh enable --all --dry-run
    ```
+   *(Under the hood this manages the `ENABLE_DEPS_HYGIENE_SCHEDULE` GitHub repository variable via `gh variable set` / `gh variable get`.)*
 
 4. **Trigger a Manual Run Anytime (`workflow_dispatch`):**
    Manual runs always execute even when `ENABLE_DEPS_HYGIENE_SCHEDULE` is `"false"`:
    ```bash
-   # Trigger from CLI (or click GitHub UI: Actions -> Dependencies & Audit Hygiene -> Run workflow)
-   gh workflow run deps-hygiene.yml -R <owner>/<repo>
+   # Trigger one repo or all repos immediately
+   ~/.config/agent-harness/core/scripts/deps-schedule.sh run my-app
+   ~/.config/agent-harness/core/scripts/deps-schedule.sh run --all --projects-dir ~/my-projects
 
-   # Watch recent workflow runs
+   # Or inspect recent runs via gh CLI
    gh run list --workflow deps-hygiene.yml -R <owner>/<repo> --limit 5
    ```
 

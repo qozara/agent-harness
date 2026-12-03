@@ -512,6 +512,97 @@ else
   fail "deps-maintain.sh or lib/deps-graph.mjs missing/not executable"
 fi
 
+echo "[Suite 8] core/scripts/deps-schedule.sh"
+DEPS_SCHEDULE="${HARNESS_ROOT}/core/scripts/deps-schedule.sh"
+if [[ -x "$DEPS_SCHEDULE" ]]; then
+  assert_cmd_passes "deps-schedule.sh --help exits 0" "$DEPS_SCHEDULE" --help
+
+  SCHED_WS="${TMP_ROOT}/sched-ws"
+  mkdir -p "${SCHED_WS}/repo-https/.github/workflows" "${SCHED_WS}/repo-ssh/.github/workflows" "${SCHED_WS}/repo-no-hygiene"
+  git -C "${SCHED_WS}/repo-https" init -q
+  git -C "${SCHED_WS}/repo-https" remote add origin "https://github.com/acme/repo-https.git"
+  touch "${SCHED_WS}/repo-https/.github/workflows/deps-hygiene.yml"
+
+  git -C "${SCHED_WS}/repo-ssh" init -q
+  git -C "${SCHED_WS}/repo-ssh" remote add origin "git@github.com:acme/Repo-SSH.git"
+  touch "${SCHED_WS}/repo-ssh/.github/workflows/deps-hygiene.yml"
+
+  git -C "${SCHED_WS}/repo-no-hygiene" init -q
+  git -C "${SCHED_WS}/repo-no-hygiene" remote add origin "https://github.com/acme/repo-no-hygiene.git"
+
+  GH_LOG="${TMP_ROOT}/gh-calls.log"
+  STUB_GH="${TMP_ROOT}/stub-gh.sh"
+  cat > "$STUB_GH" <<'EOF'
+#!/usr/bin/env bash
+echo "$*" >> "${GH_LOG_FILE}"
+if [[ "${1:-}" == "variable" && "${2:-}" == "get" ]]; then
+  echo "false"
+fi
+EOF
+  chmod +x "$STUB_GH"
+
+  : > "$GH_LOG"
+  GH_BIN="$STUB_GH" GH_LOG_FILE="$GH_LOG" "$DEPS_SCHEDULE" enable repo-https --projects-dir "$SCHED_WS" >/dev/null
+  if grep -qxF "variable set ENABLE_DEPS_HYGIENE_SCHEDULE --body true -R acme/repo-https" "$GH_LOG"; then
+    pass "deps-schedule enable resolves local HTTPS repo name to owner/repo"
+  else
+    fail "deps-schedule enable single repo unexpected call: $(cat "$GH_LOG")"
+  fi
+
+  : > "$GH_LOG"
+  GH_BIN="$STUB_GH" GH_LOG_FILE="$GH_LOG" "$DEPS_SCHEDULE" disable acme/custom-repo >/dev/null
+  if grep -qxF "variable set ENABLE_DEPS_HYGIENE_SCHEDULE --body false -R acme/custom-repo" "$GH_LOG"; then
+    pass "deps-schedule disable accepts explicit owner/repo slug"
+  else
+    fail "deps-schedule disable explicit slug unexpected call: $(cat "$GH_LOG")"
+  fi
+
+  : > "$GH_LOG"
+  GH_BIN="$STUB_GH" GH_LOG_FILE="$GH_LOG" "$DEPS_SCHEDULE" enable --all --projects-dir "$SCHED_WS" >/dev/null
+  if grep -qxF "variable set ENABLE_DEPS_HYGIENE_SCHEDULE --body true -R acme/repo-https" "$GH_LOG" && \
+     grep -qxF "variable set ENABLE_DEPS_HYGIENE_SCHEDULE --body true -R acme/Repo-SSH" "$GH_LOG" && \
+     ! grep -q "repo-no-hygiene" "$GH_LOG"; then
+    pass "deps-schedule enable --all enables both HTTPS and SSH hygiene repos and skips non-hygiene repo"
+  else
+    fail "deps-schedule enable --all unexpected calls: $(cat "$GH_LOG")"
+  fi
+
+  : > "$GH_LOG"
+  GH_BIN="$STUB_GH" GH_LOG_FILE="$GH_LOG" "$DEPS_SCHEDULE" disable --all --projects-dir "$SCHED_WS" >/dev/null
+  if [[ "$(wc -l < "$GH_LOG" | tr -d ' ')" == "2" ]] && grep -q "variable set ENABLE_DEPS_HYGIENE_SCHEDULE --body false -R acme/Repo-SSH" "$GH_LOG"; then
+    pass "deps-schedule disable --all disables all hygiene repos"
+  else
+    fail "deps-schedule disable --all unexpected calls: $(cat "$GH_LOG")"
+  fi
+
+  : > "$GH_LOG"
+  status_out="$(GH_BIN="$STUB_GH" GH_LOG_FILE="$GH_LOG" "$DEPS_SCHEDULE" status --all --projects-dir "$SCHED_WS")"
+  if [[ "$status_out" == *"acme/repo-https: disabled"* ]] && [[ "$status_out" == *"acme/Repo-SSH: disabled"* ]]; then
+    pass "deps-schedule status --all reports schedule states cleanly"
+  else
+    fail "deps-schedule status --all unexpected output: $status_out"
+  fi
+
+  : > "$GH_LOG"
+  GH_BIN="$STUB_GH" GH_LOG_FILE="$GH_LOG" "$DEPS_SCHEDULE" run --all --projects-dir "$SCHED_WS" >/dev/null
+  if grep -qxF "workflow run deps-hygiene.yml -R acme/repo-https" "$GH_LOG" && \
+     grep -qxF "workflow run deps-hygiene.yml -R acme/Repo-SSH" "$GH_LOG"; then
+    pass "deps-schedule run --all triggers manual workflow_dispatch for all hygiene repos"
+  else
+    fail "deps-schedule run --all unexpected calls: $(cat "$GH_LOG")"
+  fi
+
+  : > "$GH_LOG"
+  GH_BIN="$STUB_GH" GH_LOG_FILE="$GH_LOG" "$DEPS_SCHEDULE" enable --all --projects-dir "$SCHED_WS" --dry-run >/dev/null
+  if [[ ! -s "$GH_LOG" ]]; then
+    pass "deps-schedule --dry-run performs zero gh mutations"
+  else
+    fail "deps-schedule --dry-run invoked gh unexpectedly: $(cat "$GH_LOG")"
+  fi
+else
+  fail "deps-schedule.sh missing or not executable"
+fi
+
 echo "----------------------------------------------"
 echo "Summary: ${PASS_COUNT} passed, ${FAIL_COUNT} failed"
 if [[ "$FAIL_COUNT" -gt 0 ]]; then
