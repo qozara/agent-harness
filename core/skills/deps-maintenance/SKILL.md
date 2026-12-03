@@ -50,15 +50,18 @@ Any Node repository standardized with `--with-deps-hygiene` runs `.github/workfl
 - **Scaffold on a new or existing repo:**
   ```bash
   ~/.config/agent-harness/core/scripts/repo-standardize.sh --init <repo_dir> --type <node-lib|node-app> --with-deps-hygiene
-  gh variable set ENABLE_DEPS_HYGIENE_SCHEDULE --body "false" -R <owner>/<repo>
+  ~/.config/agent-harness/core/scripts/deps-schedule.sh disable <repo_dir>
   ```
-- **Toggle weekly scheduled runs (0 Actions minutes when `false`):**
+- **Toggle weekly scheduled runs (single repo or `--all`; 0 Actions minutes when disabled):**
   ```bash
-  gh variable set ENABLE_DEPS_HYGIENE_SCHEDULE --body "true"  -R <owner>/<repo>
-  gh variable set ENABLE_DEPS_HYGIENE_SCHEDULE --body "false" -R <owner>/<repo>
+  ~/.config/agent-harness/core/scripts/deps-schedule.sh enable <repo|owner/repo>
+  ~/.config/agent-harness/core/scripts/deps-schedule.sh disable <repo|owner/repo>
+  ~/.config/agent-harness/core/scripts/deps-schedule.sh enable --all --projects-dir "$(dirname "$(pwd)")"
+  ~/.config/agent-harness/core/scripts/deps-schedule.sh disable --all --projects-dir "$(dirname "$(pwd)")"
+  ~/.config/agent-harness/core/scripts/deps-schedule.sh status --all
   ```
 - **Trigger manually anytime (bypasses schedule toggle):**
   ```bash
-  gh workflow run deps-hygiene.yml -R <owner>/<repo>
+  ~/.config/agent-harness/core/scripts/deps-schedule.sh run <repo|--all>
   ```
 - **PR creation prerequisite:** Ensure *"Allow GitHub Actions to create and approve pull requests"* is enabled in Organization/Repository **Settings → Actions → General → Workflow permissions**.
