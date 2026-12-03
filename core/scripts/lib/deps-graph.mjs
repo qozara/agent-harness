@@ -329,7 +329,7 @@ function cmdBumpManifests(args) {
       for (const [depName, spec] of Object.entries(deps)) {
         const hasPeerFloor = peerDeps.has(depName);
 
-        // 1. Apply upstream published @qozara/* bumps if newer non-breaking
+        // 1. Apply upstream published workspace package bumps if newer non-breaking
         if (publishedRaw[depName]) {
           const pubVer = String(publishedRaw[depName]);
           if (isNonBreakingCandidate(spec, spec, pubVer, false)) {

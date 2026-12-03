@@ -47,14 +47,14 @@ chmod +x setup-symlinks.sh
 ### 3. Bootstrap New Repositories & Audit Existing Ones (`repo-standardize.sh` / `/repo-standards`)
 Guarantee consistent `AGENTS.md`, `.gitignore`, deterministic Git hooks, and SHA-pinned GitHub Actions CI across all new and existing repositories:
 ```bash
-# Bootstrap a brand-new repository (node-app | node-lib | static-site | harness)
-./core/scripts/repo-standardize.sh --init ~/VSCodeProjects/qozara/my-new-repo --type node-lib
+# Bootstrap a brand-new repository (node-app | node-lib | static-site | harness) + standalone deps-hygiene workflow
+./core/scripts/repo-standardize.sh --init ~/my-projects/my-new-repo --type node-lib --with-deps-hygiene
 
 # Use --with-required-checks if main enforces required status checks (uses dorny/paths-filter instead of top-level paths-ignore)
-./core/scripts/repo-standardize.sh --init ~/VSCodeProjects/qozara/my-app --type node-app --with-required-checks --apply-gh-protection
+./core/scripts/repo-standardize.sh --init ~/my-projects/my-app --type node-app --with-required-checks --with-deps-hygiene --apply-gh-protection
 
 # Audit all sibling repositories locally + live GitHub ruleset compatibility
-./core/scripts/repo-standardize.sh --audit-all ~/VSCodeProjects/qozara --check-github
+./core/scripts/repo-standardize.sh --audit-all ~/my-projects --check-github
 ```
 
 ### 4. Full New-Machine Setup (CLIs, Superpowers, OpenCode & Secrets)
@@ -182,10 +182,63 @@ Every assistant response starts on line 1 with:
   ```
 
 ### 2. Standalone Per-Repo GitHub Actions Template (`--with-deps-hygiene`)
-- `repo-standardize.sh --init <repo> --with-deps-hygiene` copies a **self-contained** `.github/workflows/deps-hygiene.yml` (zero dependency on `agent-harness`, zero LLM API keys, zero PATs):
-  - **Quota-Safe Schedule Toggle (OFF by default):** Scheduled runs execute **only** when repository variable `ENABLE_DEPS_HYGIENE_SCHEDULE` is set to `'true'` (`gh variable set ENABLE_DEPS_HYGIENE_SCHEDULE --body "true"`). When off, GitHub skips the job before provisioning a runner (**0 Actions minutes consumed**). Manual **Run workflow** (`workflow_dispatch`) always works.
-  - **Staggered Crons & No-Op Fast Exit:** Library repos (`node-lib`) run Mondays at `06:00 UTC`; app repos (`node-app`) run Mondays at `07:00 UTC`. If nothing changed and `npm audit` is clean, the job exits early without running heavy test/build suites.
-  - **Draft PR Escalation:** Clean updates open/update a ready PR on `chore/deps-hygiene`; failing audits/checks open a **Draft PR** (`[Needs Agent]`) for local pickup via `/deps-maintenance`. Note: GitHub requires *"Allow GitHub Actions to create and approve pull requests"* enabled in repo Actions settings for `GITHUB_TOKEN` PR creation.
+`repo-standardize.sh --init <repo> --with-deps-hygiene` copies a **self-contained** `.github/workflows/deps-hygiene.yml` (zero dependency on `agent-harness`, zero LLM API keys, zero custom PATs):
+- **Staggered Crons & No-Op Fast Exit:** Library repos (`node-lib`) run Mondays at `06:00 UTC`; app repos (`node-app`) run Mondays at `07:00 UTC`. If nothing changed and `npm audit` is clean, the job exits early without running heavy test/build suites.
+- **Draft PR Escalation:** Clean updates open or update a ready PR on `chore/deps-hygiene`; failing audits or checks open a **Draft PR** (`[Needs Agent]`) for local pickup via `/deps-maintenance`.
+
+#### Operating the Controls (Step-by-Step Examples)
+
+1. **One-time GitHub Actions PR Permission (Org or Repo Settings):**
+   GitHub Actions needs permission for the built-in `GITHUB_TOKEN` to open PRs:
+   - **Organization-wide:** *Organization Settings → Actions → General → Workflow permissions →* check **"Allow GitHub Actions to create and approve pull requests"**.
+   - **Per-repository (via `gh` CLI):**
+     ```bash
+     gh api -X PUT repos/<owner>/<repo>/actions/permissions/workflow \
+       -f default_workflow_permissions=read \
+       -F can_approve_pull_request_reviews=true
+     ```
+
+2. **Add to Any New or Existing Node Repository (Schedule Off by Default):**
+   ```bash
+   # Works on any new or existing repo (zero hardcoded project names)
+   ~/.config/agent-harness/core/scripts/repo-standardize.sh \
+     --init ~/my-projects/my-new-repo --type node-lib --with-deps-hygiene
+
+   # Initialize schedule toggle variable as off so weekly cron consumes 0 Actions minutes until enabled
+   gh variable set ENABLE_DEPS_HYGIENE_SCHEDULE --body "false" -R <owner>/my-new-repo
+   ```
+
+3. **Turn Weekly Scheduled Runs On or Off per Repo (Quota Control):**
+   Scheduled cron runs evaluate `if: github.event_name != 'schedule' || vars.ENABLE_DEPS_HYGIENE_SCHEDULE == 'true'`. When set to `"false"` (or unset), GitHub skips the job **before** provisioning a runner (**0 Actions minutes consumed**).
+   ```bash
+   # Enable weekly Monday schedule for a repo
+   gh variable set ENABLE_DEPS_HYGIENE_SCHEDULE --body "true" -R <owner>/<repo>
+
+   # Disable weekly schedule for a repo (e.g. to conserve GitHub Actions quota)
+   gh variable set ENABLE_DEPS_HYGIENE_SCHEDULE --body "false" -R <owner>/<repo>
+
+   # Check current toggle state
+   gh variable list -R <owner>/<repo>
+   ```
+
+4. **Trigger a Manual Run Anytime (`workflow_dispatch`):**
+   Manual runs always execute even when `ENABLE_DEPS_HYGIENE_SCHEDULE` is `"false"`:
+   ```bash
+   # Trigger from CLI (or click GitHub UI: Actions -> Dependencies & Audit Hygiene -> Run workflow)
+   gh workflow run deps-hygiene.yml -R <owner>/<repo>
+
+   # Watch recent workflow runs
+   gh run list --workflow deps-hygiene.yml -R <owner>/<repo> --limit 5
+   ```
+
+5. **Pick Up an Automated Draft PR Locally (`/deps-maintenance`):**
+   ```bash
+   git checkout chore/deps-hygiene
+   git pull
+   ~/.config/agent-harness/core/scripts/verify-gates.sh "$(pwd)" --strict-audit
+   # After fixing any breaking change / CVE and pushing:
+   gh pr ready chore/deps-hygiene
+   ```
 
 ---
 
