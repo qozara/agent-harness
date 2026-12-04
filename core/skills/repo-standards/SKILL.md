@@ -36,6 +36,8 @@ Guarantees consistent engineering hygiene, security gates, and GitHub Actions CI
 ```
 Add `--with-required-checks` if `main` will enforce required status checks via a GitHub Ruleset, `--with-deps-hygiene` to scaffold a standalone `.github/workflows/deps-hygiene.yml` (staggered Monday `06:00` UTC for `node-lib` / `07:00` UTC for `node-app`, schedule **off by default** unless repository variable `ENABLE_DEPS_HYGIENE_SCHEDULE == 'true'`, manual `workflow_dispatch` always available, zero API keys, Draft PR on escalation), and `--apply-gh-protection` (optional) to create the standard `main` branch protection ruleset via `gh api`.
 
+> **Custom-Repo Safe Bypass:** `--init` never overwrites existing repository customizations. If `AGENTS.md`, `.github/workflows/ci.yml`, `.github/workflows/deps-hygiene.yml` (for example with repo-specific `env:` variables such as prebuilt catalog URLs), or a `.gitignore` covering `.env` and `.DS_Store` already exist, re-running `repo-standardize.sh --init` safely skips them with zero edits.
+
 ### 2. Audit One Repository or All Sibling Repositories
 ```bash
 # Audit current repo

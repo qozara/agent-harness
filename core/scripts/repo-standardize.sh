@@ -129,6 +129,11 @@ EOF
     return
   fi
 
+  if [[ -f "$gi" ]] && grep -Eq '(^|/)\.env($|\*)' "$gi" && grep -Fq '.DS_Store' "$gi"; then
+    echo "  ✅ .gitignore already covers .env and .DS_Store (preserving repo customizations)"
+    return
+  fi
+
   local added=0
   local entry
   for entry in "${entries[@]}"; do
@@ -253,7 +258,7 @@ run_init() {
       echo "  ✅ Created root AGENTS.md from template"
     fi
   else
-    echo "  ✅ Root AGENTS.md already exists"
+    echo "  ✅ Root AGENTS.md already exists (preserving repo customizations)"
   fi
 
   # GitHub Actions CI workflow
@@ -272,7 +277,7 @@ run_init() {
         echo "  ✅ Created .github/workflows/ci.yml ($(basename "$wf_src"))"
       fi
     else
-      echo "  ✅ .github/workflows/ci.yml already exists"
+      echo "  ✅ .github/workflows/ci.yml already exists (preserving repo customizations)"
     fi
 
     if [[ "$WITH_DEPS_HYGIENE" == "true" ]]; then
@@ -289,7 +294,7 @@ run_init() {
           echo "  ✅ Created .github/workflows/deps-hygiene.yml (cron: ${dh_cron}, enabled via vars.ENABLE_DEPS_HYGIENE_SCHEDULE)"
         fi
       else
-        echo "  ✅ .github/workflows/deps-hygiene.yml already exists"
+        echo "  ✅ .github/workflows/deps-hygiene.yml already exists (preserving repo customizations)"
       fi
     fi
   elif [[ "$detected_type" == "harness" ]]; then
