@@ -45,6 +45,11 @@ Before declaring any task complete, opening a PR, or pushing a branch, execute `
   - Never commit generated databases (`.sqlite`, `.ndjson`, `.db`), `.env` secrets, or ephemeral `implementation_plan.md` files unless explicitly tracked by the repo.
   - Never leak absolute workstation paths (OS user home directories or `file:///` absolute URIs) or personal PII into code, tests, ADRs, or documentation.
 
+## Infrastructure & Production Deployment Governance (IaC-First)
+- **Zero ClickOps:** Inspect live Cloudflare/Vercel state via MCP or read-only CLIs, but apply **all** infrastructure and environment schema mutations through version-controlled OpenTofu PRs (`qozara/infra`) using `tofu fmt` -> `tofu validate` -> `tofu plan` (0 unexpected destroys) -> human review -> `tofu apply`.
+- **Public-Ready Hygiene:** Never commit Cloudflare account/zone/record IDs, Vercel team/project/deployment/env IDs, account-prefixed `.r2.cloudflarestorage.com` endpoints, API tokens, env var values, `terraform.tfvars`, `backend.hcl`, `imports.generated.tf`, or `*.tfstate*` files. Run full-history `gitleaks` before any repo visibility change.
+- **Preview Before Production:** Verify changes on Preview (`preview.*`) and pass `verify-gates.sh` + CI before promoting to Production (`main` / `vercel deploy --prod`); keep `vercel rollback` (app) and `git revert` + `tofu apply` (infra) ready as rollback paths.
+
 ## Built-In Repository Maintenance Utilities (Use Before Manual Loops)
 When maintaining, auditing, or bootstrapping repositories, always invoke the harness's deterministic scripts first and reserve LLM effort for escalated failures:
 - **Pre-Deploy Verification (`verify-gates.sh`):** Run `~/.config/agent-harness/core/scripts/verify-gates.sh "$(pwd)"` (add `--strict-audit` to enforce 0 total `npm audit` vulnerabilities across all severities).

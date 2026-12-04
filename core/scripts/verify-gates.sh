@@ -111,6 +111,15 @@ if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
           LC_ALL=C grep -EIn "${USER_PATH_REGEX}" "$f" || true
           exit 1
         fi
+        # Infra repo public-ready ID-leak guard (only when *.tf files exist in repo)
+        if [[ "$f" =~ \.tf$ ]] && [[ "$base_name" != "imports.generated.tf" ]]; then
+          infra_id_regex='((prj|team|dpl)_[A-Za-z0-9]{10,}|[0-9a-f]{32}\.r2\.cloudflarestorage\.com|"[0-9a-f]{32}")'
+          if LC_ALL=C grep -EIn "${infra_id_regex}" "$f" >/dev/null 2>&1; then
+            echo "❌ [GATE 2 FAILED] Infrastructure account/project/record ID leaked in tracked file: $f"
+            echo "   -> Move identifiers to gitignored terraform.tfvars, backend.hcl, or imports.generated.tf"
+            exit 1
+          fi
+        fi
       fi
     done <<< "$CHANGED_FILES"
   fi

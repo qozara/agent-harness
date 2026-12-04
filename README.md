@@ -47,7 +47,7 @@ chmod +x setup-symlinks.sh
 ### 3. Bootstrap New Repositories & Audit Existing Ones (`repo-standardize.sh` / `/repo-standards`)
 Guarantee consistent `AGENTS.md`, `.gitignore`, deterministic Git hooks, and SHA-pinned GitHub Actions CI across all new and existing repositories:
 ```bash
-# Bootstrap a brand-new repository (node-app | node-lib | static-site | harness) + standalone deps-hygiene workflow
+# Bootstrap a brand-new repository (node-app | node-lib | static-site | infra | harness) + standalone deps-hygiene workflow
 ./core/scripts/repo-standardize.sh --init ~/my-projects/my-new-repo --type node-lib --with-deps-hygiene
 
 # Use --with-required-checks if main enforces required status checks (uses dorny/paths-filter instead of top-level paths-ignore)

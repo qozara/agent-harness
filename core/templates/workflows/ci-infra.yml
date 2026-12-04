@@ -1,0 +1,54 @@
+name: Infrastructure CI
+
+permissions:
+  contents: read
+
+on:
+  pull_request:
+    branches: [ main ]
+    paths-ignore:
+      - '**.md'
+      - 'LICENSE'
+      - 'LICENSE.*'
+  push:
+    branches: [ main ]
+    paths-ignore:
+      - '**.md'
+      - 'LICENSE'
+      - 'LICENSE.*'
+  workflow_dispatch:
+
+jobs:
+  verify:
+    name: OpenTofu Validate & Secret Scan
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Secret Scan (Gitleaks CLI — Full History)
+        run: |
+          GITLEAKS_VERSION="8.24.2"
+          curl -sSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | tar -xz -C /tmp gitleaks
+          /tmp/gitleaks detect --source . --log-opts="--all" --redact --no-banner
+
+      - name: Install OpenTofu
+        run: |
+          TOFU_VERSION="1.10.0"
+          curl -sSL "https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}/tofu_${TOFU_VERSION}_linux_amd64.tar.gz" | tar -xz -C /tmp tofu
+          sudo mv /tmp/tofu /usr/local/bin/tofu
+          tofu version
+
+      - name: OpenTofu Format Check
+        run: tofu fmt -check -recursive
+
+      - name: OpenTofu Validate
+        run: |
+          for dir in $(find . -maxdepth 2 -name "versions.tf" -exec dirname {} \; | sort -u); do
+            echo "Validating ${dir}..."
+            tofu -chdir="${dir}" init -backend=false
+            tofu -chdir="${dir}" validate
+          done

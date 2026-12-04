@@ -64,6 +64,8 @@ detect_repo_type() {
   fi
   if [[ -f "${dir}/setup-symlinks.sh" && -d "${dir}/core/skills" ]]; then
     echo "harness"
+  elif find "$dir" -maxdepth 2 -name "*.tf" -not -path "*/.terraform/*" 2>/dev/null | grep -q .; then
+    echo "infra"
   elif [[ -f "${dir}/package.json" ]]; then
     if [[ -d "${dir}/apps" ]]; then
       echo "node-app"
@@ -297,6 +299,20 @@ run_init() {
         echo "  ✅ .github/workflows/deps-hygiene.yml already exists (preserving repo customizations)"
       fi
     fi
+  elif [[ "$detected_type" == "infra" ]]; then
+    local wf_dest="${dir}/.github/workflows/ci.yml"
+    local wf_src="${TEMPLATES_DIR}/workflows/ci-infra.yml"
+    if [[ ! -f "$wf_dest" ]]; then
+      if [[ "$DRY_RUN" == "true" ]]; then
+        echo "  [dry-run] Would create ${wf_dest} from ci-infra.yml"
+      else
+        mkdir -p "${dir}/.github/workflows"
+        cp "$wf_src" "$wf_dest"
+        echo "  ✅ Created .github/workflows/ci.yml (ci-infra.yml)"
+      fi
+    else
+      echo "  ✅ .github/workflows/ci.yml already exists (preserving repo customizations)"
+    fi
   elif [[ "$detected_type" == "harness" ]]; then
     local wf_dest="${dir}/.github/workflows/ci.yml"
     if [[ ! -f "$wf_dest" ]]; then
@@ -385,7 +401,20 @@ audit_single_repo() {
         issues=$((issues + 1))
       fi
 
-      if [[ "$detected_type" != "harness" ]]; then
+      if [[ "$detected_type" == "infra" ]]; then
+        if grep -q "tofu" "$ci_file"; then
+          echo "  ✅ CI includes OpenTofu validation"
+        else
+          echo "  ❌ CI missing OpenTofu validation"
+          issues=$((issues + 1))
+        fi
+        if grep -Eq "(paths-ignore:|paths:|dorny/paths-filter)" "$ci_file"; then
+          echo "  ✅ CI includes docs-only path filtering"
+        else
+          echo "  ❌ CI missing docs-only path filtering (paths-ignore or dorny/paths-filter)"
+          issues=$((issues + 1))
+        fi
+      elif [[ "$detected_type" != "harness" ]]; then
         if grep -q "npm audit" "$ci_file"; then
           echo "  ✅ CI includes npm audit"
         else
