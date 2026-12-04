@@ -196,7 +196,7 @@ jobs:
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Run strict audit, prepare, typecheck, lint, build & tests
+      - name: Run strict audit, prepare, build, typecheck, lint & tests
         if: steps.update.outputs.changed == 'true' || inputs.force_checks == true
         id: verify
         run: |
@@ -221,9 +221,9 @@ jobs:
 
           run_step "npm audit" npm audit
           run_step "npm run ci:prepare" npm run ci:prepare --if-present
+          run_step "npm run build" npm run build --if-present
           run_step "npm run check" npm run check --if-present
           run_step "npm run lint" npm run lint --if-present
-          run_step "npm run build" npm run build --if-present
           run_step "npm test" npm test --if-present
 
           if [ -n "$FAIL_STEP" ]; then

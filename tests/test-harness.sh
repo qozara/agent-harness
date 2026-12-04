@@ -411,12 +411,13 @@ if [[ -x "$REPO_STANDARDIZE" ]]; then
   fi
 
   build_line="$(grep -n 'run_step "npm run build"' "${repo_hyg_app}/.github/workflows/deps-hygiene.yml" | cut -d: -f1)"
+  check_line="$(grep -n 'run_step "npm run check"' "${repo_hyg_app}/.github/workflows/deps-hygiene.yml" | cut -d: -f1)"
   test_line="$(grep -n 'run_step "npm test"' "${repo_hyg_app}/.github/workflows/deps-hygiene.yml" | cut -d: -f1)"
-  if [[ -n "$build_line" && -n "$test_line" && "$build_line" -lt "$test_line" ]] && \
+  if [[ -n "$build_line" && -n "$check_line" && -n "$test_line" && "$build_line" -lt "$check_line" && "$build_line" -lt "$test_line" ]] && \
      grep -q "/tmp/hygiene-failed-step.log" "${repo_hyg_app}/.github/workflows/deps-hygiene.yml"; then
-    pass "deps-hygiene.yml runs npm run build before npm test and isolates failing step log"
+    pass "deps-hygiene.yml runs npm run build before npm run check and npm test and isolates failing step log"
   else
-    fail "deps-hygiene.yml build-before-test ordering or failed-step log capture missing"
+    fail "deps-hygiene.yml build-before-check/test ordering or failed-step log capture missing"
   fi
 
   # Custom-repo bypass: re-running --init --with-deps-hygiene must not overwrite or modify customized repo files

@@ -185,7 +185,7 @@ Every assistant response starts on line 1 with:
 ### 2. Standalone Per-Repo GitHub Actions Template (`--with-deps-hygiene`)
 `repo-standardize.sh --init <repo> --with-deps-hygiene` copies a **self-contained** `.github/workflows/deps-hygiene.yml` (zero dependency on `agent-harness`, zero LLM API keys, zero custom PATs):
 - **Staggered Crons & No-Op Fast Exit:** Library repos (`node-lib`) run Mondays at `06:00 UTC`; app repos (`node-app`) run Mondays at `07:00 UTC`. If nothing changed and `npm audit` is clean, the job exits early without running heavy test/build suites.
-- **Monorepo Build-Before-Test Order:** Runs `npm audit` → `npm run ci:prepare --if-present` → `check` → `lint` → `build` → `test`, so workspace builds and generated artifacts are ready before tests run.
+- **Monorepo Build-Before-Check/Test Order:** Runs `npm audit` → `npm run ci:prepare --if-present` → `build` → `check` → `lint` → `test`, so internal workspace `.d.ts` declarations and generated artifacts exist before typecheck, lint, and tests run.
 - **Draft PR Escalation (Step-Isolated Logs):** Clean updates open or update a ready PR on `chore/deps-hygiene`; failing audits or checks isolate the failing step's log tail and open a **Draft PR** (`[Needs Agent]`) for local pickup via `/deps-maintenance`.
 - **Custom-Repo Safe Bypass Guarantee:** Re-running `repo-standardize.sh --init <repo> --with-deps-hygiene` only creates *missing* files (`AGENTS.md`, `ci.yml`, `deps-hygiene.yml`, `.gitignore`) and preserves existing `.gitignore` files that already cover `.env` and `.DS_Store`. Repo-specific workflow customizations (such as custom `env:` variables for prebuilt artifacts) are **never overwritten**, and neither `deps-maintain.sh` nor `deps-schedule.sh` touches `.github/workflows/*`.
 
