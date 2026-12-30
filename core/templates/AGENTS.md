@@ -35,7 +35,7 @@ This document defines operational guidelines, architectural constraints, and non
    - Keep localization dictionaries (`en`/`es` if present) 100% synchronized.
 
 8. **Deterministic Infrastructure & Deployment Control**:
-   - Never make ad-hoc manual dashboard changes (ClickOps) to Cloudflare DNS/R2/TLS or Vercel projects/domains/env schemas—manage all infrastructure declaratively in `qozara/infra` (OpenTofu) via PR (`tofu fmt` -> `validate` -> `plan` -> `apply`).
+   - Never make ad-hoc manual dashboard changes (ClickOps) to Cloudflare DNS/R2/TLS or Vercel projects/domains/env schemas—manage all infrastructure declaratively in `qozara/infra` (`stacks/foundation/` or `stacks/<app>/`, powered by `modules/qozara-app`) via PR (`tofu fmt` -> `validate` -> `plan -var-file=../../common.tfvars` -> `apply`).
    - Verify changes on Preview (`preview.*`) and pass `verify-gates.sh` before promoting to Production (`main` / `vercel deploy --prod`); keep `vercel rollback` ready as the rollback path.
 
 ---

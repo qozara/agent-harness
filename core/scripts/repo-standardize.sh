@@ -66,7 +66,7 @@ detect_repo_type() {
   fi
   if [[ -f "${dir}/setup-symlinks.sh" && -d "${dir}/core/skills" ]]; then
     echo "harness"
-  elif find "$dir" -maxdepth 2 -name "*.tf" -not -path "*/.terraform/*" 2>/dev/null | grep -q .; then
+  elif find "$dir" -maxdepth 3 -name "*.tf" -not -path "*/.terraform/*" 2>/dev/null | grep -q .; then
     echo "infra"
   elif [[ -f "${dir}/package.json" ]]; then
     if [[ -d "${dir}/apps" ]]; then

@@ -47,7 +47,7 @@ jobs:
 
       - name: OpenTofu Validate
         run: |
-          for dir in $(find . -maxdepth 2 -name "versions.tf" -exec dirname {} \; | sort -u); do
+          for dir in $(find . -maxdepth 3 -name "versions.tf" -not -path "./modules/*" -not -path "*/.terraform/*" -exec dirname {} \; | sort -u); do
             echo "Validating ${dir}..."
             tofu -chdir="${dir}" init -backend=false
             tofu -chdir="${dir}" validate
