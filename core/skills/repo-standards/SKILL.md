@@ -34,13 +34,13 @@ Guarantees consistent engineering hygiene, security gates, and GitHub Actions CI
   --init /path/to/new-repo \
   --type node-lib          # node-app | node-lib | static-site | harness (auto-detected if omitted)
 ```
-Add `--with-required-checks` if `main` will enforce required status checks via a GitHub Ruleset, `--with-deps-hygiene` to scaffold a standalone `.github/workflows/deps-hygiene.yml` (staggered Monday `06:00` UTC for `node-lib` / `07:00` UTC for `node-app`, schedule **off by default** unless repository variable `ENABLE_DEPS_HYGIENE_SCHEDULE == 'true'`, manual `workflow_dispatch` always available, zero API keys, Draft PR on escalation), and `--apply-gh-protection` (optional) to create the standard `main` branch protection ruleset via `gh api`.
+Add `--with-required-checks` if `main` will enforce required status checks via a GitHub Ruleset, `--with-deps-hygiene` to scaffold a standalone `.github/workflows/deps-hygiene.yml` (staggered Monday `06:00` UTC for `node-lib` / `07:00` UTC for `node-app`, schedule **off by default** unless repository variable `ENABLE_DEPS_HYGIENE_SCHEDULE == 'true'`, manual `workflow_dispatch` always available, zero API keys, Draft PR on escalation), `--with-staging-sync` to scaffold `.github/workflows/sync-staging.yml` (unconditionally resets `origin/staging` to `origin/main` on every push to `main` for apps with Vercel `preview.*` domains bound to `staging`), and `--apply-gh-protection` (optional) to create the standard `main` branch protection ruleset via `gh api`.
 
-> **Custom-Repo Safe Bypass:** `--init` never overwrites existing repository customizations. If `AGENTS.md`, `.github/workflows/ci.yml`, `.github/workflows/deps-hygiene.yml` (for example with repo-specific `env:` variables such as prebuilt catalog URLs), or a `.gitignore` covering `.env` and `.DS_Store` already exist, re-running `repo-standardize.sh --init` safely skips them with zero edits.
+> **Custom-Repo Safe Bypass:** `--init` never overwrites existing repository customizations. If `AGENTS.md`, `.github/workflows/ci.yml`, `.github/workflows/deps-hygiene.yml` (for example with repo-specific `env:` variables such as prebuilt catalog URLs), `.github/workflows/sync-staging.yml`, or a `.gitignore` covering `.env` and `.DS_Store` already exist, re-running `repo-standardize.sh --init` safely skips them with zero edits.
 
 ### 2. Audit One Repository or All Sibling Repositories
 ```bash
-# Audit current repo
+# Audit current repo (includes staging sync workflow & origin/staging === origin/main drift check when origin/staging exists)
 ~/.config/agent-harness/core/scripts/repo-standardize.sh --audit "$(pwd)"
 
 # Audit all repos in workspace (add --check-github to also inspect live GitHub rulesets & CI runs)

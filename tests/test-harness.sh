@@ -104,7 +104,7 @@ echo "=== Running qozara/agent-harness Test Suite ==="
 echo "[Suite 1] Repository structure & skill pruning"
 core_skill_count="$(find "${HARNESS_ROOT}/core/skills" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')"
 opt_skill_count="$(find "${HARNESS_ROOT}/optional-skills" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')"
-assert_eq "14" "$core_skill_count" "core/skills contains exactly 14 skills"
+assert_eq "15" "$core_skill_count" "core/skills contains exactly 15 skills"
 assert_eq "9" "$opt_skill_count" "optional-skills contains exactly 9 skills"
 if [[ -f "${HARNESS_ROOT}/core/mcp/mcp-servers.json" ]] && \
    [[ -f "${HARNESS_ROOT}/adapters/opencode/opencode.template.json" ]] && \
@@ -112,11 +112,13 @@ if [[ -f "${HARNESS_ROOT}/core/mcp/mcp-servers.json" ]] && \
    [[ -x "${HARNESS_ROOT}/core/scripts/deps-maintain.sh" ]] && \
    [[ -f "${HARNESS_ROOT}/core/scripts/lib/deps-graph.mjs" ]] && \
    [[ -f "${HARNESS_ROOT}/core/skills/deps-maintenance/SKILL.md" ]] && \
+   [[ -f "${HARNESS_ROOT}/core/skills/infra-deployment/SKILL.md" ]] && \
    [[ -f "${HARNESS_ROOT}/adapters/antigravity/workflows/deps-maintenance.md" ]] && \
-   [[ -f "${HARNESS_ROOT}/core/templates/workflows/deps-hygiene.yml" ]]; then
-  pass "core MCP, OpenCode template, AGENTS.md template, and deps-maintenance files exist"
+   [[ -f "${HARNESS_ROOT}/core/templates/workflows/deps-hygiene.yml" ]] && \
+   [[ -f "${HARNESS_ROOT}/core/templates/workflows/ci-infra.yml" ]]; then
+  pass "core MCP, OpenCode template, AGENTS.md template, deps-maintenance, and infra-deployment files exist"
 else
-  fail "missing expected core/adapter/template files for deps-maintenance"
+  fail "missing expected core/adapter/template files for deps-maintenance or infra-deployment"
 fi
 
 # ------------------------------------------------------------------------------
@@ -628,6 +630,34 @@ EOF
 else
   fail "deps-schedule.sh missing or not executable"
 fi
+
+# ------------------------------------------------------------------------------
+# 10. Infra repo standards & ID-leak guard
+# ------------------------------------------------------------------------------
+echo "[Suite 10] Infra repo standards & ID-leak guard"
+repo_infra="$(make_temp_repo "repo-infra-test" "feature/infra-check")"
+mkdir -p "${repo_infra}/cloudflare"
+cat > "${repo_infra}/cloudflare/versions.tf" <<'EOF'
+terraform {
+  required_version = ">= 1.10.0"
+}
+EOF
+"$REPO_STANDARDIZE" --init "$repo_infra" >/dev/null 2>&1
+audit_infra_out="$("$REPO_STANDARDIZE" --audit "$repo_infra" 2>&1 || true)"
+if [[ "$audit_infra_out" == *"type: infra"* ]] && [[ "$audit_infra_out" == *"0 issues"* ]]; then
+  pass "repo-standardize auto-detects infra (*.tf) repo and passes audit cleanly"
+else
+  fail "repo-standardize infra audit failed: $audit_infra_out"
+fi
+
+# Verify verify-gates.sh blocks account/project IDs in infra repos
+fake_prj="prj_""AbCdEfGh1234567890"
+printf 'locals { pid = "%s" }\n' "$fake_prj" > "${repo_infra}/cloudflare/leak.tf"
+git -C "$repo_infra" add cloudflare/leak.tf >/dev/null 2>&1
+assert_cmd_fails "verify-gates blocks Vercel project ID in infra repo" "$VERIFY_GATES" "$repo_infra"
+
+rm -f "${repo_infra}/cloudflare/leak.tf"
+git -C "$repo_infra" reset HEAD -- cloudflare/leak.tf >/dev/null 2>&1 || true
 
 echo "----------------------------------------------"
 echo "Summary: ${PASS_COUNT} passed, ${FAIL_COUNT} failed"

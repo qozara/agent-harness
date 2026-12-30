@@ -49,7 +49,7 @@ This document defines operational guidelines, architectural invariants, and veri
 | Component | File Path |
 | :--- | :--- |
 | Vendor-Agnostic SDLC Rules | `core/rules/sdlc-lifecycle-gates.md` |
-| Core Portable Skills (14) | `core/skills/` |
+| Core Portable Skills (15) | `core/skills/` |
 | Optional Domain Skills (9) | `optional-skills/` |
 | Deterministic Gate Runner | `core/scripts/verify-gates.sh` |
 | Dependency Maintenance Driver & DAG Planner | `core/scripts/deps-maintain.sh`, `core/scripts/lib/deps-graph.mjs` |
