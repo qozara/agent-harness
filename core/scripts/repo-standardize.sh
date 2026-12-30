@@ -32,6 +32,7 @@ TARGET_PATH="$(pwd)"
 REPO_TYPE="auto"
 WITH_REQUIRED_CHECKS=false
 WITH_DEPS_HYGIENE=false
+WITH_STAGING_SYNC=false
 APPLY_GH_PROTECTION=false
 CHECK_GITHUB=false
 DRY_RUN=false
@@ -49,6 +50,7 @@ Options:
   --type <type>             Repo type: auto (default), node-app, node-lib, static-site, harness
   --with-required-checks    Use in-job dorny/paths-filter CI template (safe for GitHub Rulesets)
   --with-deps-hygiene       Scaffold standalone .github/workflows/deps-hygiene.yml (cron off by default)
+  --with-staging-sync       Scaffold .github/workflows/sync-staging.yml (unconditionally resets staging to main)
   --apply-gh-protection     Apply standard main branch ruleset on GitHub via gh api (requires origin)
   --check-github            Include live GitHub Actions & ruleset inspection during --audit
   --dry-run                 Preview --init actions without writing files
@@ -299,6 +301,22 @@ run_init() {
         echo "  ✅ .github/workflows/deps-hygiene.yml already exists (preserving repo customizations)"
       fi
     fi
+
+    if [[ "$WITH_STAGING_SYNC" == "true" ]]; then
+      local ss_src="${TEMPLATES_DIR}/workflows/sync-staging.yml"
+      local ss_dest="${dir}/.github/workflows/sync-staging.yml"
+      if [[ ! -f "$ss_dest" ]]; then
+        if [[ "$DRY_RUN" == "true" ]]; then
+          echo "  [dry-run] Would create ${ss_dest} from sync-staging.yml"
+        else
+          mkdir -p "${dir}/.github/workflows"
+          cp "$ss_src" "$ss_dest"
+          echo "  ✅ Created .github/workflows/sync-staging.yml"
+        fi
+      else
+        echo "  ✅ .github/workflows/sync-staging.yml already exists (preserving repo customizations)"
+      fi
+    fi
   elif [[ "$detected_type" == "infra" ]]; then
     local wf_dest="${dir}/.github/workflows/ci.yml"
     local wf_src="${TEMPLATES_DIR}/workflows/ci-infra.yml"
@@ -460,6 +478,27 @@ audit_single_repo() {
         issues=$((issues + 1))
       fi
     fi
+
+    if [[ -d "${dir}/.git" ]] && \
+       git -C "$dir" rev-parse --verify origin/staging >/dev/null 2>&1 && \
+       git -C "$dir" rev-parse --verify origin/main >/dev/null 2>&1; then
+      local ss_file="${dir}/.github/workflows/sync-staging.yml"
+      if [[ -f "$ss_file" ]]; then
+        echo "  ✅ sync-staging.yml present for staging-bound repo"
+      else
+        echo "  ⚠️  Missing .github/workflows/sync-staging.yml (origin/staging exists)"
+        issues=$((issues + 1))
+      fi
+      local staging_sha main_sha
+      staging_sha="$(git -C "$dir" rev-parse origin/staging)"
+      main_sha="$(git -C "$dir" rev-parse origin/main)"
+      if [[ "$staging_sha" == "$main_sha" ]]; then
+        echo "  ✅ origin/staging matches origin/main (${main_sha:0:7})"
+      else
+        echo "  ⚠️  origin/staging (${staging_sha:0:7}) differs from origin/main (${main_sha:0:7}) — expected to match unless a PR is actively in UAT"
+        issues=$((issues + 1))
+      fi
+    fi
   fi
 
   # 5. Optional live GitHub check
@@ -521,6 +560,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --with-deps-hygiene)
       WITH_DEPS_HYGIENE=true
+      shift
+      ;;
+    --with-staging-sync)
+      WITH_STAGING_SYNC=true
       shift
       ;;
     --apply-gh-protection)

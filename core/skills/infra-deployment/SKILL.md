@@ -25,6 +25,11 @@ Enforces version-controlled, deterministic infrastructure management (OpenTofu i
    - Run full-history `gitleaks detect --source . --log-opts="--all" --redact` before any visibility change.
 3. **Environment Separation & Controlled Production Deployments:**
    - **Development / Preview first:** Feature branches deploy to Vercel Preview (`preview.*` domains bound to `staging` or PR previews).
+   - **Staging Pointer Invariant (UAT):** Treat `staging` as an ephemeral preview pointer—do not keep local `staging` checkouts, never commit directly to or open PRs against `staging`, and never merge `staging` into `main`. Deploy an open PR branch to `preview.*` via:
+     ```bash
+     git push --force-with-lease origin HEAD:refs/heads/staging
+     ```
+     On every merge/push to `main`, `.github/workflows/sync-staging.yml` unconditionally resets `origin/staging` to `origin/main` so `origin/staging === origin/main` at rest.
    - **Production promotion gate:** Before merging to `main` or running `vercel deploy --prod`:
      1. `verify-gates.sh` and CI are 100% green.
      2. Preview deployment (`preview.*`) is smoke-tested.
@@ -35,7 +40,7 @@ Enforces version-controlled, deterministic infrastructure management (OpenTofu i
 
 ## New Project Onboarding Checklist
 
-1. Bootstrap app repo with `~/.config/agent-harness/core/scripts/repo-standardize.sh --init <dir> --type <node-app|node-lib|static-site>`.
+1. Bootstrap app repo with `~/.config/agent-harness/core/scripts/repo-standardize.sh --init <dir> --type <node-app|node-lib|static-site>` (add `--with-staging-sync` for apps with `preview.*` domains bound to `staging`).
 2. Add Cloudflare DNS records in `qozara/infra/cloudflare/dns_<app>.tf` (and R2 buckets/custom domains/CORS in `r2.tf` if needed—never duplicate R2 custom domain CNAMEs in `dns_*.tf`).
 3. Add Vercel project, production/preview domains, and env var schema (names/targets only) in `qozara/infra/vercel/`.
 4. Add app-level routing/headers in `<app>/vercel.json`.
