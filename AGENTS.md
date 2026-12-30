@@ -24,6 +24,9 @@ This document defines operational guidelines, architectural invariants, and veri
 5. **GitFlow Branching & Protected `main` Policy**:
    - Never commit or push directly to `main` or `master`. Work on `feature/<name>`, `refactor/<name>`, `fix/<name>`, or `chore/<name>`.
 
+6. **Infrastructure & Deployment Governance (`infra-deployment`)**:
+   - All Qozara Cloudflare and Vercel infrastructure is managed in `qozara/infra` (`modules/qozara-app` + isolated `stacks/{foundation,ai-proxy,quozen,quomida,quodo}`). `agent-harness` itself requires no infra stack.
+
 ---
 
 ## Verification Command Registry

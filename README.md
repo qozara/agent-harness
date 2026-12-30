@@ -69,13 +69,14 @@ agent-harness/
 ├── core/                                    # 100% Vendor- & Model-Agnostic Core
 │   ├── rules/
 │   │   └── sdlc-lifecycle-gates.md          # 4-phase SDLC, TDD, security gates, trace badge
-│   ├── skills/                              # 14 Lean Global Agent Skills (SKILL.md)
+│   ├── skills/                              # 15 Lean Global Agent Skills (SKILL.md)
 │   │   ├── feature-lifecycle/               # Tier B fast TDD vs. Tier A OpenSpec + worktrees + review
 │   │   ├── refactor-lifecycle/              # Baseline snapshot + behavior-preserving transforms
 │   │   ├── bugfix-lifecycle/                # Root-cause isolation + failing repro test first
 │   │   ├── predeploy-gate/                  # Gate skill + relative symlink to verify-gates.sh
 │   │   ├── deps-maintenance/                # /deps-maintenance — Deterministic DAG updater + agent escalation
 │   │   ├── repo-standards/                  # /repo-standards — Bootstrap & audit repos consistently
+│   │   ├── infra-deployment/                # /infra-deployment — OpenTofu IaC (isolated stacks) & preview-to-prod governance
 │   │   ├── direct/                          # Minimal surgical execution (skips ceremony)
 │   │   ├── analyze/                         # Strict read-only investigation & proposal
 │   │   ├── github-cli/
@@ -97,7 +98,7 @@ agent-harness/
 │   │   └── snyk.optional.json               # Optional Snyk MCP snippet
 │   └── templates/
 │       ├── AGENTS.md                        # Standard Qozara root AGENTS.md template
-│       └── workflows/                       # Canonical GitHub Actions templates (ci-node, ci-node-required-checks, ci-harness, deps-hygiene)
+│       └── workflows/                       # Canonical GitHub Actions templates (ci-node, ci-node-required-checks, ci-harness, ci-infra, deps-hygiene)
 ├── adapters/
 │   ├── antigravity/                         # Google Antigravity Adapter (~/.gemini/config/)
 │   │   ├── agent-orchestration.md           # Native Orchestrator (Carbon/Argon -> Hydrogen), /boost, /swarm
